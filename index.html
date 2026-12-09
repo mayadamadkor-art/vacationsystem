@@ -1246,6 +1246,21 @@ if ($('quickSeedBtn')) {
 }
 
 renderAll();
+  (function() {
+  const role = new URLSearchParams(window.location.search).get('role') || 'worker';
+  if (role === 'admin') return;
+  const targetTab = role === 'mgr' ? 1 : 0;
+  document.querySelectorAll('button, [role="tab"], .tab, .nav-btn').forEach(btn => {
+    const txt = btn.textContent.trim();
+    if (txt.includes('1.') || txt.includes('2.') || txt.includes('3.') || txt.includes('4.')) {
+      btn.style.display = 'none';
+    }
+    if ((role === 'worker' && txt.includes('1.')) || (role === 'mgr' && txt.includes('2.'))) {
+      btn.click();
+    }
+  });
+})();
+
 </script>
 </body>
 </html>
