@@ -896,7 +896,7 @@ $('unlockStaffBtn').onclick = () => {
 
 // Decisions
 window.decideRequest = (id, stage, decision) => {
-  const r = requests.find(x => x.id === id);
+  const r = requests.find(x => x.id == id);
   if (!r) return;
   if (decision === 'reject') {
     const reason = prompt('اكتب سبب الرفض ليصل للعامل (اختياري):') || 'لم يتم تحديد سبب';
