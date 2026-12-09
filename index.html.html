@@ -1,0 +1,1072 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>نظام طلبات الإجازات — المصنع</title>
+  <style>
+    :root {
+      --ink: #182230;
+      --muted: #5c6b7e;
+      --line: #dfe5ee;
+      --blue: #1e509d;
+      --blue-dark: #143870;
+      --pale: #f2f6fc;
+      --green: #147a49;
+      --green-bg: #e6f6ee;
+      --red: #b42318;
+      --red-bg: #fdeceb;
+      --amber: #92400e;
+      --amber-bg: #fef3c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f3f6fa;
+      color: var(--ink);
+      font-family: Tahoma, "Segoe UI", Arial, sans-serif;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 980px; margin: 18px auto; padding: 0 14px 40px; }
+    .top {
+      background: linear-gradient(125deg, var(--blue-dark), #2b66bd);
+      color: #fff;
+      padding: 22px;
+      border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(20, 56, 112, 0.16);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .top h1 { margin: 0 0 6px; font-size: 23px; }
+    .top p { margin: 0; color: #e2ecfb; font-size: 14px; }
+    .share-btn {
+      background: #25D366;
+      color: #fff;
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 16px 0;
+    }
+    .tabs button {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 10px;
+      background: #fff;
+      color: var(--ink);
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .tabs button.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+      box-shadow: 0 4px 12px rgba(30, 80, 157, 0.2);
+    }
+    .card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      margin: 14px 0;
+      box-shadow: 0 3px 14px rgba(24, 34, 48, 0.04);
+    }
+    .card h2 { font-size: 18px; margin: 0 0 14px; color: var(--blue-dark); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    label { font-size: 13px; font-weight: bold; color: #3c4b5e; }
+    input, select, textarea {
+      font: inherit;
+      font-size: 15px;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #fff;
+      width: 100%;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid #b6d0f7;
+      border-color: var(--blue);
+    }
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 18px;
+      background: #e8eef7;
+      color: #1e2e45;
+      font-weight: bold;
+      font-size: 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn.primary { background: var(--blue); color: #fff; }
+    .btn.wa { background: #25D366; color: #fff; }
+    .btn.good { background: var(--green-bg); color: var(--green); }
+    .btn.bad { background: var(--red-bg); color: var(--red); }
+    .btn.small { padding: 8px 12px; font-size: 13px; }
+    .hint, .muted { font-size: 12.5px; color: var(--muted); }
+    .person {
+      background: var(--pale);
+      border: 1px solid #d5e3f7;
+      border-radius: 12px;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .person span { font-size: 12px; color: var(--muted); }
+    .person b { display: block; font-size: 15px; margin-top: 2px; color: var(--blue-dark); }
+    .hidden { display: none !important; }
+    .status {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: var(--amber-bg);
+      color: var(--amber);
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .status.ok { background: var(--green-bg); color: var(--green); }
+    .status.no { background: var(--red-bg); color: var(--red); }
+    .request {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      margin: 10px 0;
+      background: #fcfdff;
+    }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: var(--pale);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-box b { display: block; font-size: 20px; color: var(--blue-dark); }
+    .stat-box span { font-size: 12px; color: var(--muted); }
+    .alert-box {
+      background: var(--green-bg);
+      border: 1px solid #a7f3d0;
+      color: var(--green);
+      padding: 14px;
+      border-radius: 12px;
+      margin-top: 14px;
+    }
+    .notice {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #78350f;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .empty { color: var(--muted); text-align: center; padding: 22px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 9px 8px; text-align: right; }
+    th { background: var(--pale); color: var(--blue-dark); }
+    @media (max-width: 680px) {
+      .tabs { grid-template-columns: repeat(2, 1fr); }
+      .grid, .person, .stats { grid-template-columns: 1fr 1fr; }
+      .top h1 { font-size: 20px; }
+    }
+    @media (max-width: 440px) {
+      .grid, .person { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div>
+      <h1>نظام طلبات الإجازات — المصنع</h1>
+      <p>تقديم الطلب بالكود الوظيفي ومتابعة موافقة المدير والموارد البشرية</p>
+    </div>
+    <button class="share-btn" id="shareAppBtn">مشاركة الرابط على واتساب</button>
+  </header>
+
+  <nav class="tabs">
+    <button class="active" data-tab="employee">1. طلب إجازة (عامل)</button>
+    <button data-tab="manager">2. مراجعة المدير</button>
+    <button data-tab="hr">3. الموارد البشرية</button>
+    <button data-tab="staff">4. إدارة العمال</button>
+  </nav>
+
+  <!-- 1. العامل -->
+  <section id="employee" class="panel">
+    <div class="card">
+      <h2>بيانات العامل</h2>
+      <div class="grid">
+        <div class="field">
+          <label for="code">الكود الوظيفي</label>
+          <input id="code" inputmode="numeric" placeholder="اكتب رقم الكود هنا (مثال: 151)">
+          <span class="hint">اكتب كودك الوظيفي ثم اضغط على زر "تحقق من الكود".</span>
+        </div>
+        <div class="field" style="justify-content:end">
+          <button class="btn primary" id="lookup">تحقق من الكود</button>
+        </div>
+      </div>
+      <p id="lookupError" class="hint" style="color:var(--red);font-weight:bold;margin-top:8px"></p>
+      <div id="person" class="person hidden">
+        <div><span>اسم العامل</span><b id="pname"></b></div>
+        <div><span>القسم</span><b id="pdept"></b></div>
+        <div><span>مدير القسم</span><b id="pmgr"></b></div>
+        <div><span>الكود الوظيفي</span><b id="pcode"></b></div>
+      </div>
+    </div>
+
+    <div id="requestCard" class="card hidden">
+      <h2>تفاصيل طلب الإجازة</h2>
+      <form id="requestForm" class="grid">
+        <div class="field">
+          <label for="kind">نوع الإجازة</label>
+          <select id="kind" required>
+            <option value="">اختر نوع الإجازة</option>
+            <option>اعتيادية</option>
+            <option>عارضة</option>
+            <option>مرضية</option>
+            <option>بدون أجر</option>
+            <option>أخرى</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="workerPhone">رقم واتساب العامل (لاستلام إشعار القبول/الرفض)</label>
+          <input id="workerPhone" inputmode="tel" placeholder="مثال: 010xxxxxxxx">
+        </div>
+        <div class="field">
+          <label for="from">من تاريخ</label>
+          <input id="from" type="date" required>
+        </div>
+        <div class="field">
+          <label for="to">إلى تاريخ</label>
+          <input id="to" type="date" required>
+        </div>
+        <div class="field">
+          <label for="days">عدد الأيام (يُحسب تلقائيًا)</label>
+          <input id="days" type="number" min="1" max="365" required placeholder="مثال: 2">
+        </div>
+        <div class="field">
+          <label for="notes">ملاحظات (اختياري)</label>
+          <input id="notes" placeholder="سبب الإجازة أو أي تفاصيل إضافية">
+        </div>
+        <div class="field full">
+          <button class="btn primary" type="submit">إرسال طلب الإجازة لمدير القسم</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="submitSuccessBox" class="alert-box hidden">
+      <b>تم تسجيل طلب الإجازة بنجاح!</b>
+      <p style="margin:6px 0 10px">اضغط الزر التالي لإرسال تنبيه فوري لمدير القسم على واتساب للموافقة:</p>
+      <a id="notifyManagerWa" class="btn wa" target="_blank" rel="noopener">إرسال إشعار واتساب لمدير القسم</a>
+    </div>
+
+    <div id="workerHistoryCard" class="card hidden">
+      <h2>سجل طلباتي السابقة والحالية</h2>
+      <div id="workerHistoryList"></div>
+    </div>
+  </section>
+
+  <!-- 2. مدير القسم -->
+  <section id="manager" class="panel hidden">
+    <div id="mgrLockCard" class="card">
+      <h2>دخول مدير القسم</h2>
+      <p class="muted">أدخل الرقم السري الخاص بالمديرين لعرض الطلبات والموافقة عليها (الافتراضي: <b>1234</b>).</p>
+      <div class="grid">
+        <div class="field">
+          <label for="mgrPinInput">الرقم السري</label>
+          <input id="mgrPinInput" type="password" inputmode="numeric" placeholder="****">
+        </div>
+        <div class="field" style="justify-content:end">
+          <button class="btn primary" id="unlockMgrBtn">دخول</button>
+        </div>
+      </div>
+      <p id="mgrPinErr" class="hint" style="color:var(--red)"></p>
+    </div>
+
+    <div id="mgrPanelContent" class="hidden">
+      <div class="card">
+        <h2>مراجعة طلبات القسم</h2>
+        <div class="field">
+          <label for="managerName">اختر اسم مدير القسم</label>
+          <select id="managerName"></select>
+        </div>
+        <div id="managerList" style="margin-top:14px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. الموارد البشرية -->
+  <section id="hr" class="panel hidden">
+    <div id="hrLockCard" class="card">
+      <h2>دخول مدير الموارد البشرية</h2>
+      <p class="muted">أدخل الرقم السري للموارد البشرية (الافتراضي: <b>0000</b>).</p>
+      <div class="grid">
+        <div class="field">
+          <label for="hrPinInput">الرقم السري</label>
+          <input id="hrPinInput" type="password" inputmode="numeric" placeholder="****">
+        </div>
+        <div class="field" style="justify-content:end">
+          <button class="btn primary" id="unlockHrBtn">دخول</button>
+        </div>
+      </div>
+      <p id="hrPinErr" class="hint" style="color:var(--red)"></p>
+    </div>
+
+    <div id="hrPanelContent" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+          <h2 style="margin:0">لوحة اعتماد الموارد البشرية</h2>
+          <button class="btn small good" id="exportRequestsCsv">تصدير سجل الإجازات (Excel / CSV)</button>
+        </div>
+        <div class="stats">
+          <div class="stat-box"><b id="stAll">0</b><span>إجمالي الطلبات</span></div>
+          <div class="stat-box"><b id="stMgr">0</b><span>بانتظار المدير</span></div>
+          <div class="stat-box"><b id="stHr">0</b><span>بانتظار HR</span></div>
+          <div class="stat-box"><b id="stOk">0</b><span>مقبول نهائيًا</span></div>
+        </div>
+        <div id="hrList"></div>
+      </div>
+
+      <div class="card">
+        <h2>إعدادات الأرقام السرية وواتساب الموارد البشرية</h2>
+        <div class="grid">
+          <div class="field">
+            <label for="hrWhatsappNum">رقم واتساب الموارد البشرية</label>
+            <input id="hrWhatsappNum" value="01107339429">
+          </div>
+          <div class="field">
+            <label for="newMgrPin">الرقم السري لمديري الأقسام</label>
+            <input id="newMgrPin" value="1234">
+          </div>
+          <div class="field">
+            <label for="newHrPin">الرقم السري للموارد البشرية</label>
+            <input id="newHrPin" value="0000">
+          </div>
+          <div class="field" style="justify-content:end">
+            <button class="btn primary" id="saveSettingsBtn">حفظ الإعدادات</button>
+          </div>
+        </div>
+        <p id="settingsMsg" class="hint" style="color:var(--green)"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. إدارة العمال -->
+  <section id="staff" class="panel hidden">
+    <div id="staffLockCard" class="card">
+      <h2>صلاحيات الموارد البشرية — إدارة بيانات العمال</h2>
+      <p class="muted">أدخل الرقم السري للموارد البشرية لإضافة أو تعديل بيانات العمال (الافتراضي: <b>0000</b>).</p>
+      <div class="grid">
+        <div class="field">
+          <label for="staffPinInput">الرقم السري</label>
+          <input id="staffPinInput" type="password" inputmode="numeric" placeholder="****">
+        </div>
+        <div class="field" style="justify-content:end">
+          <button class="btn primary" id="unlockStaffBtn">دخول</button>
+        </div>
+      </div>
+      <p id="staffPinErr" class="hint" style="color:var(--red)"></p>
+    </div>
+
+    <div id="staffPanelContent" class="hidden">
+      <div class="card">
+        <h2 id="staffFormTitle">إضافة عامل جديد أو تعديل عامل</h2>
+        <form id="staffForm" class="grid">
+          <input type="hidden" id="editOriginalCode">
+          <div class="field">
+            <label for="newCode">الكود الوظيفي</label>
+            <input id="newCode" required inputmode="numeric" placeholder="مثال: 1500">
+          </div>
+          <div class="field">
+            <label for="newName">اسم العامل بالكامل</label>
+            <input id="newName" required placeholder="مثال: محمود أحمد">
+          </div>
+          <div class="field">
+            <label for="newDept">القسم</label>
+            <input id="newDept" required placeholder="مثال: الصباغة">
+          </div>
+          <div class="field">
+            <label for="newManager">مدير القسم</label>
+            <input id="newManager" required placeholder="مثال: سمير على">
+          </div>
+          <div class="field">
+            <label for="newPhone">رقم واتساب العامل (اختياري)</label>
+            <input id="newPhone" inputmode="tel" placeholder="مثال: 010xxxxxxxx">
+          </div>
+          <div class="field" style="justify-content:end;flex-direction:row;gap:8px;align-items:end">
+            <button class="btn primary" type="submit" id="saveWorkerBtn" style="flex:1">حفظ البيانات</button>
+            <button class="btn hidden" type="button" id="cancelEditBtn">إلغاء</button>
+          </div>
+        </form>
+        <p id="staffMessage" class="hint" style="color:var(--green);font-weight:bold"></p>
+      </div>
+
+      <div class="card">
+        <h2>استيراد وتصدير كشف العمال (Excel / CSV)</h2>
+        <div class="actions">
+          <label class="btn primary" style="cursor:pointer">
+            استيراد كشف عمال من Excel / CSV
+            <input type="file" id="importCsvFile" accept=".csv,.txt" class="hidden">
+          </label>
+          <button class="btn" id="downloadTemplateBtn">تنزيل قالب Excel جاهز</button>
+          <button class="btn" id="exportStaffBtn">تصدير الكشف الحالي</button>
+          <button class="btn bad" id="resetRosterBtn">استعادة الكشف الأساسي (182 عامل)</button>
+        </div>
+        <p class="hint" style="margin-top:8px">ملاحظة: عند الحفظ من Excel اختر صيغة <b>CSV UTF-8</b> لرفع الأسماء العربية دفعة واحدة.</p>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+          <h2 style="margin:0">قاعدة بيانات العمال (<span id="totalStaffCount">0</span> عامل)</h2>
+          <input id="staffSearch" placeholder="بحث بالاسم أو الكود أو القسم..." style="max-width:260px;padding:8px 12px">
+        </div>
+        <div style="overflow-x:auto;max-height:420px">
+          <table>
+            <thead>
+              <tr>
+                <th>الكود</th>
+                <th>الاسم</th>
+                <th>القسم</th>
+                <th>مدير القسم</th>
+                <th>واتساب</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="staffTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const baseRoster = [
+  {"code": "3", "name": "مياده محمد سلامه", "department": "الاداره", "manager": "مياده محمد سلامة", "phone": ""},
+  {"code": "5", "name": "كريم منتصر", "department": "الاداره", "manager": "مياده محمد سلامة", "phone": ""},
+  {"code": "6", "name": "مصطفى جعفر", "department": "الاداره", "manager": "مياده محمد سلامة", "phone": ""},
+  {"code": "7", "name": "احمد محمد", "department": "الاداره", "manager": "مياده محمد سلامة", "phone": ""},
+  {"code": "8", "name": "محمود عبدالكريم", "department": "الاداره", "manager": "مياده محمد سلامة", "phone": ""},
+  {"code": "13", "name": "محمد بوسطجى", "department": "الاداره", "manager": "مياده محمد سلامة", "phone": ""},
+  {"code": "14", "name": "محمد سليمان", "department": "الاداره", "manager": "مياده محمد سلامة", "phone": ""},
+  {"code": "15", "name": "احمد ابراهيم", "department": "الاداره", "manager": "مياده محمد سلامة", "phone": ""},
+  {"code": "16", "name": "ابو عمر مكاراتي", "department": "الاداره", "manager": "مياده محمد سلامة", "phone": ""},
+  {"code": "17", "name": "علاء مكاوى", "department": "الاداره", "manager": "مياده محمد سلامة", "phone": ""},
+  {"code": "18", "name": "سمير على", "department": "الاداره", "manager": "مياده محمد سلامة", "phone": ""},
+  {"code": "151", "name": "احمد عبدالعزيز", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "152", "name": "سليمان كريم", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "153", "name": "اسلام عيسي", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "154", "name": "محمد الشحات", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "155", "name": "حمدي مبارك", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "158", "name": "محمد ابوقرع", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "160", "name": "ايهاب عزت", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "162", "name": "تامر سليم", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "163", "name": "شعبان كمال", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "165", "name": "احمد فتحى", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "166", "name": "عبدالله امين", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "168", "name": "احمد رزق", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "170", "name": "جوده ابراهيم", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "172", "name": "باسم محسن", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "173", "name": "احمد مسلم", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "175", "name": "وائل عبدالراضي", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "176", "name": "سمير عطالله", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "177", "name": "طارق جمال", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "181", "name": "حسين اسماعيل", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "182", "name": "مصطفي سمير", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "188", "name": "ابراهيم عبدالله", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "191", "name": "عاطف عبدالرحيم", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "192", "name": "احمد جوده", "department": "الصباغة", "manager": "سمير على", "phone": ""},
+  {"code": "252", "name": "محمد عبدالفتاح", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "253", "name": "اسامه صلاح", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "256", "name": "احمد مصطفى", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "257", "name": "محمود اسامه", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "258", "name": "امير الشحات", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "259", "name": "تامر عبدالله", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "260", "name": "احمد تامر", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "261", "name": "عبدالصادق عبدالمنعم", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "263", "name": "محمود عفيفي", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "264", "name": "عبدالحميد احمد", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "265", "name": "اسامه ابراهيم", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "267", "name": "فريد سالم", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "268", "name": "محمد عيد على", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "274", "name": "احمد فؤاد", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "276", "name": "ادهم سعيد", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "284", "name": "محمد عبدالنبي", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "286", "name": "حسين غمراوى", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "290", "name": "محمد دياب", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "291", "name": "صالح حمدى", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "292", "name": "محمد سعد", "department": "الرام", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "351", "name": "محمد عبدالله عبدالحميد", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "356", "name": "مجدي بركات", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "358", "name": "محمد شاكر", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "359", "name": "وائل سعيد", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "363", "name": "طه عبدالتواب", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "370", "name": "عبدالعليم ربيع", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "375", "name": "محمد طه", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "376", "name": "عمر رضا محمد", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "377", "name": "مصطفى ابراهيم", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "382", "name": "يوسف محمد", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "385", "name": "محمد شعبان عبدالله", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "386", "name": "محمود سنوسي", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "388", "name": "عمر عادل عبدالرؤوف", "department": "اللف", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "401", "name": "اسلام سيد", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "403", "name": "محمود محمد", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "404", "name": "محمد عيسى", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "406", "name": "ياسر الطيب", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "407", "name": "سلامه محمد", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "408", "name": "حازم محمد", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "410", "name": "ابوقرع طنطاوى", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "412", "name": "ايهاب الطوخى", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "415", "name": "محمد عيد سليمان", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "431", "name": "عامر على السيد", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "432", "name": "محمد حامد", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "433", "name": "محمود عبدالعزيز", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "434", "name": "عبدالعظيم شعبان", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "435", "name": "عاطف مصطفى", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "436", "name": "السيد عبدالمنعم", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "437", "name": "عبدالله بيومى", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "445", "name": "حسام شعبان", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "448", "name": "محمد هانى", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "449", "name": "عادل امام", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "450", "name": "ربيع احمد", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "480", "name": "عبدربه محمد", "department": "مخازن", "manager": "سمير على", "phone": ""},
+  {"code": "502", "name": "احمد علم", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "503", "name": "سلامه سليمان", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "504", "name": "احمد فكرى", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "505", "name": "ياسر سالم", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "507", "name": "ايمن السيد", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "510", "name": "عبدالمنعم صالح", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "511", "name": "محمد حسن جلال", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "512", "name": "صابر عبدالرازق", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "513", "name": "محمد خليل", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "515", "name": "حماده صابر", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "516", "name": "موسي محمد", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "517", "name": "وائل رزق", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "518", "name": "ابوالقاسم عبدالمجيد", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "519", "name": "مغاورى ابراهيم", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "520", "name": "محمد عبدالجواد", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "521", "name": "رضا وائل رضا", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "522", "name": "محمد عبدالفتاح محمد", "department": "صيانه", "manager": "احمد علم", "phone": ""},
+  {"code": "600", "name": "محمد عبدالله عطيه", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "601", "name": "خالد ذكى", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "602", "name": "احمد ذكى", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "603", "name": "محمد فتحى جودة", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "604", "name": "اشرف محروس", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "605", "name": "عنايات عطا", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "607", "name": "محمد عبدالمغنى", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "608", "name": "محمود الجبلى", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "609", "name": "صبرى على", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "610", "name": "عيد على", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "611", "name": "وليد عاطف", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "612", "name": "عمرو صبحى", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "614", "name": "مجدى هاشم", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "619", "name": "محمد حلمى", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "620", "name": "محمد حسن محمد", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "621", "name": "محمد ابوزيد", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "622", "name": "سامى عبدالقادر", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "624", "name": "طارق يحي", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "626", "name": "عبدالله صلاح", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "627", "name": "علاء محمد", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "628", "name": "السيد بركات", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "629", "name": "اسلام طه", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "633", "name": "عمرو عبداللطيف", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "634", "name": "محمود احمد ابراهيم", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "635", "name": "احمد عصام", "department": "خدمات", "manager": "اشرف محروس", "phone": ""},
+  {"code": "800", "name": "سيد صابر", "department": "جوده", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "801", "name": "محمد سالم", "department": "جوده", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "802", "name": "ادهم الشحات", "department": "جوده", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "803", "name": "عصام فتحي", "department": "جوده", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "900", "name": "عمرو ربيع", "department": "فرد", "manager": "سمير على", "phone": ""},
+  {"code": "902", "name": "السيد عبدالنبي", "department": "فرد", "manager": "سمير على", "phone": ""},
+  {"code": "903", "name": "يوسف حمدى", "department": "فرد", "manager": "سمير على", "phone": ""},
+  {"code": "905", "name": "على محمد على", "department": "فرد", "manager": "سمير على", "phone": ""},
+  {"code": "906", "name": "سعيد محمد سعيد", "department": "فرد", "manager": "سمير على", "phone": ""},
+  {"code": "1000", "name": "محمد الجمل", "department": "معمل", "manager": "سمير على", "phone": ""},
+  {"code": "1002", "name": "هبه بوسطجى", "department": "معمل", "manager": "سمير على", "phone": ""},
+  {"code": "1003", "name": "فاطمه سامى", "department": "معمل", "manager": "سمير على", "phone": ""},
+  {"code": "1004", "name": "محمد عبدالباسط", "department": "معمل", "manager": "سمير على", "phone": ""},
+  {"code": "1100", "name": "محمد سمير سعيد", "department": "مقص", "manager": "سمير على", "phone": ""},
+  {"code": "1101", "name": "محمد عادل", "department": "مقص", "manager": "سمير على", "phone": ""},
+  {"code": "1102", "name": "عماد عبدالمنعم", "department": "مقص", "manager": "سمير على", "phone": ""},
+  {"code": "1103", "name": "محمود عادل", "department": "مقص", "manager": "سمير على", "phone": ""},
+  {"code": "1201", "name": "تامر عبدالمعطى", "department": "كيماويات", "manager": "سمير على", "phone": ""},
+  {"code": "1202", "name": "فتحي محمد", "department": "كيماويات", "manager": "سمير على", "phone": ""},
+  {"code": "1203", "name": "اسلام عبدالعزيز", "department": "كيماويات", "manager": "سمير على", "phone": ""},
+  {"code": "1204", "name": "محمد عبدالعزيز", "department": "كيماويات", "manager": "سمير على", "phone": ""},
+  {"code": "1205", "name": "محمد شعبان", "department": "كيماويات", "manager": "سمير على", "phone": ""},
+  {"code": "1206", "name": "عبدالله انور السيد", "department": "كيماويات", "manager": "سمير على", "phone": ""},
+  {"code": "1207", "name": "ايمن محمد", "department": "كيماويات", "manager": "سمير على", "phone": ""},
+  {"code": "1301", "name": "محمد صبرى", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1302", "name": "عبدالرحمن عبدالنبي", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1303", "name": "علاء احمد", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1304", "name": "حجاج محمد", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1305", "name": "فراج محمد", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1306", "name": "شرف عبدالحميد", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1307", "name": "محمود السيد", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1308", "name": "احمد عباس", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1309", "name": "محمد احمد جلال", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1311", "name": "صابر كمال", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1312", "name": "عبده عيد", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1314", "name": "محمد عنتر", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1315", "name": "محمود احمد عبدالحميد", "department": "كومبكتور", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1400", "name": "صبحى رمضان", "department": "كستره", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1401", "name": "محمد سمير عبدالله", "department": "كستره", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1402", "name": "ابراهيم عبدالحميد", "department": "كستره", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1403", "name": "مصطفى السعيد", "department": "كستره", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1405", "name": "احمد اشرف", "department": "كستره", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1406", "name": "محمد عبدالحميد سيد", "department": "كستره", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "1407", "name": "فارس إيهاب", "department": "كستره", "manager": "محمد الدندراوى", "phone": ""},
+  {"code": "6201", "name": "محمد شحاته", "department": "نسيج", "manager": "ابووائل", "phone": ""},
+  {"code": "6202", "name": "اسامه عبدالعزيز", "department": "نسيج", "manager": "ابووائل", "phone": ""},
+  {"code": "6203", "name": "محمد صبحي", "department": "نسيج", "manager": "ابووائل", "phone": ""},
+  {"code": "6206", "name": "محمود عاطف", "department": "نسيج", "manager": "ابووائل", "phone": ""},
+  {"code": "6210", "name": "فهمي محمد", "department": "نسيج", "manager": "ابووائل", "phone": ""},
+  {"code": "6217", "name": "رضا محمد", "department": "نسيج", "manager": "ابووائل", "phone": ""},
+  {"code": "6219", "name": "محمد قاسم", "department": "نسيج", "manager": "ابووائل", "phone": ""},
+  {"code": "6223", "name": "احمد سعيد عبدالرحمن", "department": "نسيج", "manager": "ابووائل", "phone": ""},
+  {"code": "6225", "name": "محمود حامد", "department": "نسيج", "manager": "ابووائل", "phone": ""}
+];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const KEYS = {
+  roster: 'factory_leave_roster_v2',
+  requests: 'factory_leave_requests_v2',
+  settings: 'factory_leave_settings_v2'
+};
+
+let roster = JSON.parse(localStorage.getItem(KEYS.roster) || 'null') || [...baseRoster];
+let requests = JSON.parse(localStorage.getItem(KEYS.requests) || '[]');
+let settings = JSON.parse(localStorage.getItem(KEYS.settings) || '{"mgrPin":"1234","hrPin":"0000","hrWa":"01107339429"}');
+let selectedWorker = null;
+
+function persist() {
+  localStorage.setItem(KEYS.roster, JSON.stringify(roster));
+  localStorage.setItem(KEYS.requests, JSON.stringify(requests));
+  localStorage.setItem(KEYS.settings, JSON.stringify(settings));
+  renderAll();
+}
+
+function formatWaPhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('01') && d.length === 11) return '2' + d;
+  if (d.startsWith('20')) return d;
+  return d;
+}
+
+function waLink(phone, text) {
+  const p = formatWaPhone(phone);
+  const encText = encodeURIComponent(text);
+  return p ? `https://wa.me/${p}?text=${encText}` : `https://wa.me/?text=${encText}`;
+}
+
+// Tabs
+document.querySelectorAll('.tabs button').forEach(btn => {
+  btn.onclick = () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('hidden', p.id !== tab));
+    renderAll();
+  };
+});
+
+// Share App Link
+$('shareAppBtn').onclick = () => {
+  const url = window.location.href;
+  const msg = `نظام طلبات الإجازات بالمصنع:\nاضغط على الرابط لتقديم طلب الإجازة بالكود الوظيفي:\n${url}`;
+  window.open(waLink('', msg), '_blank');
+};
+
+// Worker Lookup
+$('lookup').onclick = () => {
+  const code = $('code').value.trim();
+  selectedWorker = roster.find(w => String(w.code).trim() === code) || null;
+  $('lookupError').textContent = selectedWorker ? '' : 'الكود غير مسجل في قاعدة البيانات. تأكد من الرقم أو راجع الموارد البشرية.';
+  $('person').classList.toggle('hidden', !selectedWorker);
+  $('requestCard').classList.toggle('hidden', !selectedWorker);
+  $('workerHistoryCard').classList.toggle('hidden', !selectedWorker);
+  $('submitSuccessBox').classList.add('hidden');
+
+  if (selectedWorker) {
+    $('pname').textContent = selectedWorker.name;
+    $('pdept').textContent = selectedWorker.department;
+    $('pmgr').textContent = selectedWorker.manager;
+    $('pcode').textContent = selectedWorker.code;
+    $('workerPhone').value = selectedWorker.phone || '';
+    renderWorkerHistory();
+  }
+};
+
+// Auto calculate days
+function calcDays() {
+  const f = $('from').value, t = $('to').value;
+  if (f && t && t >= f) {
+    const diff = Math.round((new Date(t) - new Date(f)) / 86400000) + 1;
+    $('days').value = diff;
+  }
+}
+$('from').onchange = calcDays;
+$('to').onchange = calcDays;
+
+// Submit Leave Request
+$('requestForm').onsubmit = e => {
+  e.preventDefault();
+  if (!selectedWorker) return;
+  const from = $('from').value, to = $('to').value;
+  if (to < from) {
+    alert('تاريخ النهاية يجب أن يكون بعد تاريخ البداية أو مساويًا له.');
+    return;
+  }
+  const phone = $('workerPhone').value.trim();
+  if (phone && phone !== selectedWorker.phone) {
+    selectedWorker.phone = phone;
+  }
+  const req = {
+    id: Date.now(),
+    code: selectedWorker.code,
+    employee: selectedWorker.name,
+    department: selectedWorker.department,
+    manager: selectedWorker.manager,
+    phone: phone,
+    kind: $('kind').value,
+    days: $('days').value,
+    from,
+    to,
+    notes: $('notes').value.trim(),
+    status: 'بانتظار مدير القسم',
+    rejectReason: '',
+    created: new Date().toLocaleString('ar-EG')
+  };
+  requests.unshift(req);
+  persist();
+
+  const waMsg = `طلب إجازة جديد:\nالعامل: ${req.employee} (كود ${req.code})\nالقسم: ${req.department}\nالنوع: ${req.kind} (${req.days} يوم)\nمن: ${req.from} إلى: ${req.to}\nبرجاء المراجعة والموافقة من الرابط.`;
+  $('notifyManagerWa').href = waLink('', waMsg);
+  $('submitSuccessBox').classList.remove('hidden');
+  e.target.reset();
+  $('workerPhone').value = phone;
+  renderWorkerHistory();
+};
+
+function renderWorkerHistory() {
+  if (!selectedWorker) return;
+  const mine = requests.filter(r => r.code === selectedWorker.code);
+  $('workerHistoryList').innerHTML = mine.length ? mine.map(r => {
+    const cls = r.status.includes('مرفوض') ? 'no' : r.status.includes('مقبول') ? 'ok' : '';
+    return `<div class="request">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+        <b>${esc(r.kind)} — ${esc(r.days)} يوم</b>
+        <span class="status ${cls}">${esc(r.status)}</span>
+      </div>
+      <p class="muted">من ${esc(r.from)} إلى ${esc(r.to)} | تاريخ الطلب: ${esc(r.created)}</p>
+      ${r.rejectReason ? `<p style="color:var(--red);font-size:13px">سبب الرفض: ${esc(r.rejectReason)}</p>` : ''}
+    </div>`;
+  }).join('') : '<div class="empty">لا توجد طلبات مسجلة لهذا الكود حتى الآن.</div>';
+}
+
+// PIN Unlocks
+$('unlockMgrBtn').onclick = () => {
+  if ($('mgrPinInput').value.trim() === settings.mgrPin) {
+    $('mgrLockCard').classList.add('hidden');
+    $('mgrPanelContent').classList.remove('hidden');
+    renderAll();
+  } else {
+    $('mgrPinErr').textContent = 'الرقم السري غير صحيح.';
+  }
+};
+
+$('unlockHrBtn').onclick = () => {
+  if ($('hrPinInput').value.trim() === settings.hrPin) {
+    $('hrLockCard').classList.add('hidden');
+    $('hrPanelContent').classList.remove('hidden');
+    renderAll();
+  } else {
+    $('hrPinErr').textContent = 'الرقم السري غير صحيح.';
+  }
+};
+
+$('unlockStaffBtn').onclick = () => {
+  if ($('staffPinInput').value.trim() === settings.hrPin) {
+    $('staffLockCard').classList.add('hidden');
+    $('staffPanelContent').classList.remove('hidden');
+    renderAll();
+  } else {
+    $('staffPinErr').textContent = 'الرقم السري غير صحيح.';
+  }
+};
+
+// Decisions
+window.decideRequest = (id, stage, decision) => {
+  const r = requests.find(x => x.id === id);
+  if (!r) return;
+  if (decision === 'reject') {
+    const reason = prompt('اكتب سبب الرفض ليصل للعامل (اختياري):') || 'لم يتم تحديد سبب';
+    r.status = stage === 'mgr' ? 'مرفوض من مدير القسم' : 'مرفوض من الموارد البشرية';
+    r.rejectReason = reason;
+  } else if (stage === 'mgr') {
+    r.status = 'بانتظار الموارد البشرية';
+  } else {
+    r.status = 'مقبول نهائيًا';
+  }
+  persist();
+};
+
+function requestCardHtml(r, stage) {
+  const cls = r.status.includes('مرفوض') ? 'no' : r.status.includes('مقبول') ? 'ok' : '';
+  let btns = '';
+  if (stage === 'mgr' && r.status === 'بانتظار مدير القسم') {
+    btns = `<div class="actions">
+      <button class="btn small good" onclick="decideRequest(${r.id},'mgr','approve')">موافقة وتحويل لـ HR</button>
+      <button class="btn small bad" onclick="decideRequest(${r.id},'mgr','reject')">رفض الطلب</button>
+    </div>`;
+  } else if (stage === 'hr' && r.status === 'بانتظار الموارد البشرية') {
+    btns = `<div class="actions">
+      <button class="btn small good" onclick="decideRequest(${r.id},'hr','approve')">اعتماد نهائي</button>
+      <button class="btn small bad" onclick="decideRequest(${r.id},'hr','reject')">رفض نهائي</button>
+    </div>`;
+  }
+
+  let waBtn = '';
+  if (r.status.includes('مرفوض')) {
+    const msg = `تنبيه من المصنع:\nتم رفض طلب الإجازة (${r.kind} من ${r.from} إلى ${r.to}).\nالسبب: ${r.rejectReason}`;
+    waBtn = `<a class="btn small wa" target="_blank" rel="noopener" href="${waLink(r.phone, msg)}">إرسال تنبيه الرفض للعامل واتساب</a>`;
+  } else if (r.status === 'مقبول نهائيًا') {
+    const msg = `تنبيه من الموارد البشرية:\nتمت الموافقة النهائية على إجازتك (${r.kind} لمدة ${r.days} يوم من ${r.from} إلى ${r.to}).`;
+    waBtn = `<a class="btn small wa" target="_blank" rel="noopener" href="${waLink(r.phone, msg)}">إرسال إشعار القبول للعامل واتساب</a>`;
+  } else if (r.status === 'بانتظار الموارد البشرية' && stage === 'mgr') {
+    const msg = `طلب إجازة معتمد من مدير القسم (${r.manager}) وبانتظار موافقة الموارد البشرية:\nالعامل: ${r.employee} (كود ${r.code}) - ${r.kind} من ${r.from} إلى ${r.to}`;
+    waBtn = `<a class="btn small wa" target="_blank" rel="noopener" href="${waLink(settings.hrWa, msg)}">إشعار الموارد البشرية واتساب</a>`;
+  }
+
+  return `<article class="request">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <b>${esc(r.employee)} — كود ${esc(r.code)}</b>
+      <span class="status ${cls}">${esc(r.status)}</span>
+    </div>
+    <p class="muted">القسم: ${esc(r.department)} | المدير: ${esc(r.manager)} | ${esc(r.created)}</p>
+    <p style="margin:6px 0"><b>${esc(r.kind)}</b> — ${esc(r.days)} يوم (من ${esc(r.from)} إلى ${esc(r.to)})</p>
+    ${r.notes ? `<p class="muted">ملاحظات: ${esc(r.notes)}</p>` : ''}
+    ${r.rejectReason ? `<p style="color:var(--red);font-size:13px">سبب الرفض: ${esc(r.rejectReason)}</p>` : ''}
+    ${btns}
+    ${waBtn ? `<div class="actions">${waBtn}</div>` : ''}
+  </article>`;
+}
+
+// Staff CRUD
+$('staffForm').onsubmit = e => {
+  e.preventDefault();
+  const orig = $('editOriginalCode').value.trim();
+  const worker = {
+    code: $('newCode').value.trim(),
+    name: $('newName').value.trim(),
+    department: $('newDept').value.trim(),
+    manager: $('newManager').value.trim(),
+    phone: $('newPhone').value.trim()
+  };
+  if (orig) {
+    const idx = roster.findIndex(x => x.code === orig);
+    if (idx !== -1) roster[idx] = worker;
+    $('staffMessage').textContent = 'تم تعديل بيانات العامل بنجاح.';
+  } else {
+    if (roster.some(x => x.code === worker.code)) {
+      alert('هذا الكود موجود بالفعل! يمكنك تعديله من الجدول بالأسفل.');
+      return;
+    }
+    roster.unshift(worker);
+    $('staffMessage').textContent = 'تمت إضافة العامل بنجاح.';
+  }
+  resetStaffForm();
+  persist();
+};
+
+function resetStaffForm() {
+  $('staffForm').reset();
+  $('editOriginalCode').value = '';
+  $('staffFormTitle').textContent = 'إضافة عامل جديد أو تعديل عامل';
+  $('saveWorkerBtn').textContent = 'حفظ البيانات';
+  $('cancelEditBtn').classList.add('hidden');
+}
+$('cancelEditBtn').onclick = resetStaffForm;
+
+window.editWorker = code => {
+  const w = roster.find(x => x.code === code);
+  if (!w) return;
+  $('editOriginalCode').value = w.code;
+  $('newCode').value = w.code;
+  $('newName').value = w.name;
+  $('newDept').value = w.department;
+  $('newManager').value = w.manager;
+  $('newPhone').value = w.phone || '';
+  $('staffFormTitle').textContent = `تعديل بيانات: ${w.name}`;
+  $('saveWorkerBtn').textContent = 'حفظ التعديلات';
+  $('cancelEditBtn').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+window.deleteWorker = code => {
+  if (!confirm('هل أنت متأكد من حذف هذا العامل من الكشف؟')) return;
+  roster = roster.filter(x => x.code !== code);
+  persist();
+};
+
+// CSV Import / Export
+function downloadCsv(filename, rows) {
+  const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
+$('downloadTemplateBtn').onclick = () => {
+  downloadCsv('قالب_كشف_العمال.csv', [
+    ['الكود', 'الاسم', 'القسم', 'المدير', 'واتساب'],
+    ['2001', 'أحمد محمود', 'الصباغة', 'سمير على', '01000000000']
+  ]);
+};
+
+$('exportStaffBtn').onclick = () => {
+  downloadCsv('كشف_عمال_المصنع.csv', [
+    ['الكود', 'الاسم', 'القسم', 'المدير', 'واتساب'],
+    ...roster.map(w => [w.code, w.name, w.department, w.manager, w.phone || ''])
+  ]);
+};
+
+$('exportRequestsCsv').onclick = () => {
+  downloadCsv('سجل_طلبات_الإجازات.csv', [
+    ['الكود', 'الاسم', 'القسم', 'المدير', 'نوع الإجازة', 'الأيام', 'من', 'إلى', 'الحالة', 'سبب الرفض', 'تاريخ الطلب'],
+    ...requests.map(r => [r.code, r.employee, r.department, r.manager, r.kind, r.days, r.from, r.to, r.status, r.rejectReason, r.created])
+  ]);
+};
+
+$('importCsvFile').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const lines = ev.target.result.split(/\r?\n/).filter(l => l.trim());
+    let added = 0, updated = 0;
+    lines.forEach((line, idx) => {
+      const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim());
+      if (idx === 0 && (cols[0].includes('الكود') || cols[0].toLowerCase() === 'code')) return;
+      if (cols.length >= 4 && cols[0] && cols[1]) {
+        const w = { code: cols[0], name: cols[1], department: cols[2], manager: cols[3], phone: cols[4] || '' };
+        const existIdx = roster.findIndex(x => x.code === w.code);
+        if (existIdx !== -1) { roster[existIdx] = w; updated++; }
+        else { roster.push(w); added++; }
+      }
+    });
+    persist();
+    alert(`تم الاستيراد بنجاح: إضافة ${added} عامل جديد، وتحديث ${updated} عامل.`);
+    e.target.value = '';
+  };
+  reader.readAsText(file, 'UTF-8');
+};
+
+$('resetRosterBtn').onclick = () => {
+  if (!confirm('سيتم استعادة كشف الـ 182 عامل الأساسي. هل تريد المتابعة؟')) return;
+  roster = [...baseRoster];
+  persist();
+};
+
+// Settings
+$('saveSettingsBtn').onclick = () => {
+  settings.hrWa = $('hrWhatsappNum').value.trim();
+  settings.mgrPin = $('newMgrPin').value.trim() || '1234';
+  settings.hrPin = $('newHrPin').value.trim() || '0000';
+  persist();
+  $('settingsMsg').textContent = 'تم حفظ الإعدادات بنجاح.';
+};
+
+$('staffSearch').oninput = renderStaffTable;
+$('managerName').onchange = renderManagerList;
+
+function renderManagerList() {
+  const m = $('managerName').value;
+  const list = requests.filter(r => r.manager === m);
+  $('managerList').innerHTML = list.length
+    ? list.map(r => requestCardHtml(r, 'mgr')).join('')
+    : '<div class="empty">لا توجد طلبات إجازة موجهة لهذا المدير حاليًا.</div>';
+}
+
+function renderStaffTable() {
+  const q = ($('staffSearch').value || '').trim().toLowerCase();
+  const filtered = roster.filter(w =>
+    !q || w.code.toLowerCase().includes(q) || w.name.toLowerCase().includes(q) || w.department.toLowerCase().includes(q)
+  );
+  $('totalStaffCount').textContent = roster.length;
+  $('staffTableBody').innerHTML = filtered.map(w => `<tr>
+    <td><b>${esc(w.code)}</b></td>
+    <td>${esc(w.name)}</td>
+    <td>${esc(w.department)}</td>
+    <td>${esc(w.manager)}</td>
+    <td>${esc(w.phone || '-')}</td>
+    <td>
+      <button class="btn small" onclick="editWorker('${esc(w.code)}')">تعديل</button>
+      <button class="btn small bad" onclick="deleteWorker('${esc(w.code)}')">حذف</button>
+    </td>
+  </tr>`).join('');
+}
+
+function renderAll() {
+  // Managers dropdown
+  const managers = [...new Set(roster.map(x => x.manager).filter(Boolean))];
+  const sel = $('managerName');
+  const old = sel.value;
+  sel.innerHTML = managers.map(m => `<option>${esc(m)}</option>`).join('');
+  if (managers.includes(old)) sel.value = old;
+  renderManagerList();
+
+  // HR stats & list
+  $('stAll').textContent = requests.length;
+  $('stMgr').textContent = requests.filter(r => r.status === 'بانتظار مدير القسم').length;
+  $('stHr').textContent = requests.filter(r => r.status === 'بانتظار الموارد البشرية').length;
+  $('stOk').textContent = requests.filter(r => r.status === 'مقبول نهائيًا').length;
+
+  $('hrList').innerHTML = requests.length
+    ? requests.map(r => requestCardHtml(r, 'hr')).join('')
+    : '<div class="empty">لا توجد طلبات إجازات مسجلة حتى الآن.</div>';
+
+  $('hrWhatsappNum').value = settings.hrWa;
+  $('newMgrPin').value = settings.mgrPin;
+  $('newHrPin').value = settings.hrPin;
+
+  renderStaffTable();
+}
+
+renderAll();
+</script>
+</body>
+</html>
