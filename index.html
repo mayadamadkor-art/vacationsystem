@@ -385,11 +385,11 @@
           </div>
           <div class="field">
             <label for="newMgrPin">الرقم السري لمديري الأقسام</label>
-            <input id="newMgrPin" value="1234">
+            <input id="newMgrPin" value="1098">
           </div>
           <div class="field">
             <label for="newHrPin">الرقم السري للموارد البشرية</label>
-            <input id="newHrPin" value="0000">
+            <input id="newHrPin" value="1207">
           </div>
           <div class="field" style="justify-content:end">
             <div class="field full" style="margin-top:10px">
@@ -1075,8 +1075,8 @@ $('resetRosterBtn').onclick = () => {
 // Settings
 $('saveSettingsBtn').onclick = () => {
   settings.hrWa = $('hrWhatsappNum').value.trim();
-  settings.mgrPin = $('newMgrPin').value.trim() || '1234';
-  settings.hrPin = $('newHrPin').value.trim() || '0000';
+  settings.mgrPin = $('newMgrPin').value.trim() || '1098';
+  settings.hrPin = $('newHrPin').value.trim() || '1207';
   if ($('sheetsWebAppUrl')) settings.sheetsUrl = $('sheetsWebAppUrl').value.trim();
   const nextPins = {};
   document.querySelectorAll('.mgr-individual-pin').forEach(inp => {
