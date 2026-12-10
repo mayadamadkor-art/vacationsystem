@@ -866,6 +866,8 @@ $('unlockMgrBtn').onclick = () => {
       if (managers.includes(matchedMgr)) {
         $('managerName').innerHTML = managers.map(m => `<option>${esc(m)}</option>`).join('');
         $('managerName').value = matchedMgr;
+        $('managerName').disabled = true;
+
       }
     }
     renderAll();
