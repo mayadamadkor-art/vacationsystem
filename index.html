@@ -909,18 +909,18 @@ window.decideRequest = (id, stage, decision) => {
 
 function requestCardHtml(r, stage) {
   const cls = r.status.includes('مرفوض') ? 'no' : r.status.includes('مقبول') ? 'ok' : '';
-  let btns = '';
-  if (stage === 'mgr' && r.status === 'بانتظار مدير القسم') {
-btns = `<div class="actions">`;
-      <button class="btn small good" onclick="decideRequest(${r.id},'mgr','approve')">موافقة وتحويل لـ HR</button>
-      <button class="btn small bad" onclick="decideRequest(${r.id},'mgr','reject')">رفض الطلب</button>
-    </div>`;
-  } else if (stage === 'hr' && r.status === 'بانتظار الموارد البشرية') {
-    btns = `<div class="actions">
-      <button class="btn small good" onclick="decideRequest(${r.id},'hr','approve')">اعتماد نهائي</button>
-      <button class="btn small bad" onclick="decideRequest(${r.id},'hr','reject')">رفض نهائي</button>
-    </div>`;
-  }
+let btns = '';
+if (stage === 'mgr' && r.status === 'بانتظار مدير القسم') {
+  btns = `<div class="actions">
+    <button class="btn small good" onclick="decideRequest(${r.id},'mgr','approve')">موافقة وتحويل لـ HR</button>
+    <button class="btn small bad" onclick="decideRequest(${r.id},'mgr','reject')">رفض الطلب</button>
+  </div>`;
+} else if (stage === 'hr' && r.status === 'بانتظار الموارد البشرية') {
+  btns = `<div class="actions">
+    <button class="btn small good" onclick="decideRequest(${r.id},'hr','approve')">اعتماد نهائي</button>
+    <button class="btn small bad" onclick="decideRequest(${r.id},'hr','reject')">رفض نهائي</button>
+  </div>`;
+}
 
   let waBtn = '';
   if (r.status.includes('مرفوض')) {
