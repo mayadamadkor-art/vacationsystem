@@ -385,11 +385,11 @@
           </div>
           <div class="field">
             <label for="newMgrPin">الرقم السري لمديري الأقسام</label>
-            <input id="newMgrPin" value="1234">
+            <input id="newMgrPin" value="1098">
           </div>
           <div class="field">
             <label for="newHrPin">الرقم السري للموارد البشرية</label>
-            <input id="newHrPin" value="0000">
+            <input id="newHrPin" value="1207">
           </div>
           <div class="field" style="justify-content:end">
             <div class="field full" style="margin-top:10px">
@@ -850,33 +850,25 @@ let mgrUnlocked = false;
 function checkMgrPin(enteredPin) {
   const pin = String(enteredPin || '').trim();
   if (!pin) return false;
-  if (pin === settings.mgrPin) return true;
+ // if (pin === settings.mgrPin) return true;
   return Object.values(settings.managerPins || {}).some(p => String(p || '').trim() === pin);
 }
-let lockedMgrName = null;
-
 $('unlockMgrBtn').onclick = () => {
   const entered = $('mgrPinInput').value.trim();
   if (checkMgrPin(entered)) {
     mgrUnlocked = true;
     $('mgrLockCard').classList.add('hidden');
     $('mgrPanelContent').classList.remove('hidden');
-
-    const matchedMgr = Object.keys(settings.managerPins || {}).find(
-      m => String(settings.managerPins[m] || '').trim() === entered
-    );
-
+    // If entered matches a specific manager's PIN, auto-select that manager
+    const matchedMgr = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === entered);
     if (matchedMgr && $('managerName')) {
-      lockedMgrName = matchedMgr;
-      $('managerName').innerHTML = `<option value="${esc(matchedMgr)}">${esc(matchedMgr)}</option>`;
-      $('managerName').value = matchedMgr;
-      $('managerName').disabled = true;
-    } else {
-      lockedMgrName = null;
-      if ($('managerName')) {
-        $('managerName').disabled = false;
+      const managers = [...new Set(roster.map(x => x.manager).filter(Boolean))];
+      if (managers.includes(matchedMgr)) {
+        $('managerName').innerHTML = managers.map(m => `<option>${esc(m)}</option>`).join('');
+        $('managerName').value = matchedMgr;
+        
       }
-    }
+    }$('managerName').disabled = true;
 
     renderAll();
   } else {
@@ -1085,8 +1077,8 @@ $('resetRosterBtn').onclick = () => {
 // Settings
 $('saveSettingsBtn').onclick = () => {
   settings.hrWa = $('hrWhatsappNum').value.trim();
-  settings.mgrPin = $('newMgrPin').value.trim() || '1234';
-  settings.hrPin = $('newHrPin').value.trim() || '0000';
+  settings.mgrPin = $('newMgrPin').value.trim() || '1098';
+  settings.hrPin = $('newHrPin').value.trim() || '1207';
   if ($('sheetsWebAppUrl')) settings.sheetsUrl = $('sheetsWebAppUrl').value.trim();
   const nextPins = {};
   document.querySelectorAll('.mgr-individual-pin').forEach(inp => {
