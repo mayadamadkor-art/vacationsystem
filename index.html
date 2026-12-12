@@ -877,17 +877,7 @@ $('unlockMgrBtn').onclick = () => {
     $('mgrPinErr').textContent = 'الرقم السري غير صحيح.';
   }
 };
-  renderAll();
-if (matchedMgr && $('managerName')) {
-  $('managerName').innerHTML = `<option value="${esc(matchedMgr)}">${esc(matchedMgr)}</option>`;
-  $('managerName').value = matchedMgr;
-  $('managerName').disabled = true;
-}
 
-  } else {
-    $('mgrPinErr').textContent = 'الرقم السري غير صحيح.';
-  }
-};
 
 $('unlockHrBtn').onclick = () => {
   if ($('hrPinInput').value.trim() === settings.hrPin) {
