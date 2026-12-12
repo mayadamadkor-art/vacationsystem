@@ -385,11 +385,11 @@
           </div>
           <div class="field">
             <label for="newMgrPin">الرقم السري لمديري الأقسام</label>
-            <input id="newMgrPin" value="1098">
+            <input id="newMgrPin" value="1234">
           </div>
           <div class="field">
             <label for="newHrPin">الرقم السري للموارد البشرية</label>
-            <input id="newHrPin" value="1207">
+            <input id="newHrPin" value="0000">
           </div>
           <div class="field" style="justify-content:end">
             <div class="field full" style="margin-top:10px">
@@ -687,7 +687,6 @@ const baseRoster = [
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmtDate = d => { const dt = new Date(d); return isNaN(dt) ? String(d || '').split(' ')[0] : dt.toLocaleDateString('en-GB'); };
 
 const KEYS = {
   roster: 'factory_leave_roster_v2',
@@ -705,8 +704,8 @@ let requests = JSON.parse(localStorage.getItem(KEYS.requests) || '[]');
 let parsedSettings = null;
 try { parsedSettings = JSON.parse(localStorage.getItem(KEYS.settings) || 'null'); } catch(e) {}
 let settings = Object.assign({
-  mgrPin: '998698741236',
-  hrPin: '1207',
+  mgrPin: '1234',
+  hrPin: '0000',
   hrWa: '01107339429',
   sheetsUrl: 'https://script.google.com/macros/s/AKfycbxJ2dyttzLCB6OeCuGXzGxDc4vhN6nXYzOTlAsn15ZUNc4o0cOnpvw4GM36kbgp5F0/exec',
   managerPins: {},
@@ -840,7 +839,7 @@ function renderWorkerHistory() {
         <b>${esc(r.kind)} — ${esc(r.days)} يوم</b>
         <span class="status ${cls}">${esc(r.status)}</span>
       </div>
-      <p class="muted">من ${fmtDate(r.from)} إلى ${fmtDate(r.to)} | تاريخ الطلب: ${esc(r.created)}</p>
+      <p class="muted">من ${esc(r.from)} إلى ${esc(r.to)} | تاريخ الطلب: ${esc(r.created)}</p>
       ${r.rejectReason ? `<p style="color:var(--red);font-size:13px">سبب الرفض: ${esc(r.rejectReason)}</p>` : ''}
     </div>`;
   }).join('') : '<div class="empty">لا توجد طلبات مسجلة لهذا الكود حتى الآن.</div>';
@@ -851,7 +850,7 @@ let mgrUnlocked = false;
 function checkMgrPin(enteredPin) {
   const pin = String(enteredPin || '').trim();
   if (!pin) return false;
- // if (pin === settings.mgrPin) return true;
+  if (pin === settings.mgrPin) return true;
   return Object.values(settings.managerPins || {}).some(p => String(p || '').trim() === pin);
 }
 $('unlockMgrBtn').onclick = () => {
@@ -863,11 +862,12 @@ $('unlockMgrBtn').onclick = () => {
     // If entered matches a specific manager's PIN, auto-select that manager
     const matchedMgr = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === entered);
     if (matchedMgr && $('managerName')) {
-  $('managerName').innerHTML = `<option value="${esc(matchedMgr)}">${esc(matchedMgr)}</option>`;
-  $('managerName').value = matchedMgr;
-  $('managerName').disabled = true;
-}
-
+      const managers = [...new Set(roster.map(x => x.manager).filter(Boolean))];
+      if (managers.includes(matchedMgr)) {
+        $('managerName').innerHTML = managers.map(m => `<option>${esc(m)}</option>`).join('');
+        $('managerName').value = matchedMgr;
+      }
+    }
     renderAll();
   } else {
     $('mgrPinErr').textContent = 'الرقم السري غير صحيح.';
@@ -946,7 +946,7 @@ function requestCardHtml(r, stage) {
       <span class="status ${cls}">${esc(r.status)}</span>
     </div>
     <p class="muted">القسم: ${esc(r.department)} | المدير: ${esc(r.manager)} | ${esc(r.created)}</p>
-    <p style="margin:6px 0"><b>${esc(r.kind)}</b> — ${esc(r.days)} يوم (من ${fmtDate(r.from)} إلى ${fmtDate(r.to)})</p>
+    <p style="margin:6px 0"><b>${esc(r.kind)}</b> — ${esc(r.days)} يوم (من ${esc(r.from)} إلى ${esc(r.to)})</p>
     ${r.notes ? `<p class="muted">ملاحظات: ${esc(r.notes)}</p>` : ''}
     ${r.rejectReason ? `<p style="color:var(--red);font-size:13px">سبب الرفض: ${esc(r.rejectReason)}</p>` : ''}
     ${btns}
@@ -1075,8 +1075,8 @@ $('resetRosterBtn').onclick = () => {
 // Settings
 $('saveSettingsBtn').onclick = () => {
   settings.hrWa = $('hrWhatsappNum').value.trim();
-  settings.mgrPin = $('newMgrPin').value.trim() || '1098';
-  settings.hrPin = $('newHrPin').value.trim() || '1207';
+  settings.mgrPin = $('newMgrPin').value.trim() || '1234';
+  settings.hrPin = $('newHrPin').value.trim() || '0000';
   if ($('sheetsWebAppUrl')) settings.sheetsUrl = $('sheetsWebAppUrl').value.trim();
   const nextPins = {};
   document.querySelectorAll('.mgr-individual-pin').forEach(inp => {
