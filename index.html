@@ -861,17 +861,13 @@ $('unlockMgrBtn').onclick = () => {
     $('mgrLockCard').classList.add('hidden');
     $('mgrPanelContent').classList.remove('hidden');
     // If entered matches a specific manager's PIN, auto-select that manager
-  const matchedMgr = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === entered);
-window.loggedMgr = matchedMgr ? matchedMgr.trim() : '';
-renderAll();
-if (window.loggedMgr && $('managerName')) {
-  $('managerName').innerHTML = `<option value="${esc(window.loggedMgr)}">${esc(window.loggedMgr)}</option>`;
-  $('managerName').value = window.loggedMgr;
+    const matchedMgr = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === entered);
+  renderAll();
+if (matchedMgr && $('managerName')) {
+  $('managerName').innerHTML = `<option value="${esc(matchedMgr)}">${esc(matchedMgr)}</option>`;
+  $('managerName').value = matchedMgr;
   $('managerName').disabled = true;
-  renderManagerList();
 }
-
-
 
   } else {
     $('mgrPinErr').textContent = 'الرقم السري غير صحيح.';
@@ -1180,21 +1176,14 @@ setInterval(() => {
 
 $('staffSearch').oninput = renderStaffTable;
 $('managerName').onchange = renderManagerList;
+
 function renderManagerList() {
-  const norm = s => String(s || '').trim().replace(/\s+/g, ' ').replace(/[أإآ]/g, 'ا').replace(/\s*\/\s*/g, '/');
-  if (window.loggedMgr && $('managerName')) {
-    $('managerName').innerHTML = `<option value="${esc(window.loggedMgr)}">${esc(window.loggedMgr)}</option>`;
-    $('managerName').value = window.loggedMgr;
-    $('managerName').disabled = true;
-  }
-  const m = norm(window.loggedMgr || $('managerName').value);
-  const list = requests.filter(r => norm(r.manager) === m);
+  const m = $('managerName').value;
+  const list = requests.filter(r => r.manager === m);
   $('managerList').innerHTML = list.length
     ? list.map(r => requestCardHtml(r, 'mgr')).join('')
-    : '<div class="empty">لا توجد طلبات إجازة موجهة لهذا المدير حالياً.</div>';
+    : '<div class="empty">لا توجد طلبات إجازة موجهة لهذا المدير حاليًا.</div>';
 }
-
-
 
 function renderStaffTable() {
   const q = ($('staffSearch').value || '').trim().toLowerCase();
