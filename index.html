@@ -688,7 +688,18 @@ const baseRoster = [
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDate = d => { const dt = new Date(d); return isNaN(dt) ? String(d || '').split(' ')[0] : dt.toLocaleDateString('en-GB'); };
-
+function normMgr(s) {
+  return String(s || '')
+    .trim()
+    .replace(/^(م|أ|ا|مهندس|استاذ|أستاذ)\s*[\/.\-:]?\s*/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/الدندارواي|الدندرواي/g, 'الدندراوي')
+    .replace(/مباده/g, 'مياده')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 const KEYS = {
   roster: 'factory_leave_roster_v2',
   requests: 'factory_leave_requests_v2',
@@ -821,7 +832,7 @@ $('requestForm').onsubmit = e => {
     pushToSheets();
   }
 
-  const waMsg = `طلب إجازة جديد:\nالعامل: ${req.employee} (كود ${req.code})\nالقسم: ${req.department}\nالنوع: ${req.kind} (${req.days} يوم)\nمن: ${req.from} إلى: ${req.to}\nبرجاء المراجعة والموافقة من الرابط.`;
+ const mine = requests.filter(r => String(r.code).trim() === String(selectedWorker.code).trim());
   const mgrPhone = (settings.managerPhones && settings.managerPhones[req.manager]) ? settings.managerPhones[req.manager] : '';
   $('notifyManagerWa').href = waLink(mgrPhone, waMsg);
   $('submitSuccessBox').classList.remove('hidden');
@@ -836,32 +847,36 @@ function renderWorkerHistory() {
   $('workerHistoryList').innerHTML = mine.length ? mine.map(r => {
     const cls = r.status.includes('مرفوض') ? 'no' : r.status.includes('مقبول') ? 'ok' : '';
     return `<div class="request">
-      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
-        <b>${esc(r.kind)} — ${esc(r.days)} يوم</b>
-        <span class="status ${cls}">${esc(r.status)}</span>
-      </div>
-      <p class="muted">من ${fmtDate(r.from)} إلى ${fmtDate(r.to)} | تاريخ الطلب: ${esc(r.created)}</p>
-      ${r.rejectReason ? `<p style="color:var(--red);font-size:13px">سبب الرفض: ${esc(r.rejectReason)}</p>` : ''}
-    </div>`;
-  }).join('') : '<div class="empty">لا توجد طلبات مسجلة لهذا الكود حتى الآن.</div>';
+  let mgrUnlocked = false;
+let loggedInManager = '';
+
+function findManagerByPin(enteredPin) {
+  const pin = String(enteredPin || '').trim();
+  if (!pin) return null;
+  const pins = settings.managerPins || {};
+  return Object.keys(pins).find(m => String(pins[m] || '').trim() === pin) || null;
 }
 
-// PIN Unlocks
-let mgrUnlocked = false;
 function checkMgrPin(enteredPin) {
   const pin = String(enteredPin || '').trim();
   if (!pin) return false;
- // if (pin === settings.mgrPin) return true;
-  return Object.values(settings.managerPins || {}).some(p => String(p || '').trim() === pin);
+  if (pin === String(settings.mgrPin || '').trim()) return true;
+  return Boolean(findManagerByPin(pin));
 }
+
 $('unlockMgrBtn').onclick = () => {
   const entered = $('mgrPinInput').value.trim();
   if (checkMgrPin(entered)) {
     mgrUnlocked = true;
+    loggedInManager = findManagerByPin(entered) || '';
+    $('mgrPinErr').textContent = '';
     $('mgrLockCard').classList.add('hidden');
     $('mgrPanelContent').classList.remove('hidden');
-    // If entered matches a specific manager's PIN, auto-select that manager
-    const matchedMgr = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === entered);
+    renderAll();
+  } else {
+    $('mgrPinErr').textContent = 'الرقم السري غير صحيح.';
+  }
+};
   renderAll();
 if (matchedMgr && $('managerName')) {
   $('managerName').innerHTML = `<option value="${esc(matchedMgr)}">${esc(matchedMgr)}</option>`;
@@ -1038,8 +1053,7 @@ $('exportStaffBtn').onclick = () => {
 $('exportRequestsCsv').onclick = () => {
   downloadCsv('سجل_طلبات_الإجازات.csv', [
     ['الكود', 'الاسم', 'القسم', 'المدير', 'نوع الإجازة', 'الأيام', 'من', 'إلى', 'الحالة', 'سبب الرفض', 'تاريخ الطلب'],
- ...requests.map(r => [r.code, r.employee, r.department, r.manager, r.kind, r.days, fmtDate(r.from), fmtDate(r.to), r.status, r.rejectReason, r.createdAt])
-
+...requests.map(r => [r.code, r.employee, r.department, r.manager, r.kind, r.days, fmtDate(r.from), fmtDate(r.to), r.status, r.rejectReason, r.created || r.createdAt || ''])
   ]);
 };
 
@@ -1178,14 +1192,13 @@ $('staffSearch').oninput = renderStaffTable;
 $('managerName').onchange = renderManagerList;
 
 function renderManagerList() {
-  const m = $('managerName').value;
-  const list = requests.filter(r => r.manager === m);
+  const m = loggedInManager || $('managerName').value;
+  const target = normMgr(m);
+  const list = requests.filter(r => normMgr(r.manager) === target);
   $('managerList').innerHTML = list.length
     ? list.map(r => requestCardHtml(r, 'mgr')).join('')
     : '<div class="empty">لا توجد طلبات إجازة موجهة لهذا المدير حاليًا.</div>';
 }
-
-function renderStaffTable() {
   const q = ($('staffSearch').value || '').trim().toLowerCase();
   const filtered = roster.filter(w =>
     !q || w.code.toLowerCase().includes(q) || w.name.toLowerCase().includes(q) || w.department.toLowerCase().includes(q)
@@ -1206,11 +1219,23 @@ function renderStaffTable() {
 
 function renderAll() {
   // Managers dropdown
-  const managers = [...new Set(roster.map(x => x.manager).filter(Boolean))];
+const managers = [...new Set([
+    ...roster.map(x => x.manager),
+    ...requests.map(x => x.manager),
+    ...Object.keys(settings.managerPins || {})
+  ].filter(Boolean))];
+
   const sel = $('managerName');
   const old = sel.value;
-  sel.innerHTML = managers.map(m => `<option>${esc(m)}</option>`).join('');
-  if (managers.includes(old)) sel.value = old;
+  if (loggedInManager) {
+    sel.innerHTML = `<option value="${esc(loggedInManager)}">${esc(loggedInManager)}</option>`;
+    sel.value = loggedInManager;
+    sel.disabled = true;
+  } else {
+    sel.disabled = false;
+    sel.innerHTML = managers.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+    if (managers.includes(old)) sel.value = old;
+  }
   renderManagerList();
 
   // HR stats & list
