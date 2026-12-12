@@ -861,13 +861,15 @@ $('unlockMgrBtn').onclick = () => {
     $('mgrLockCard').classList.add('hidden');
     $('mgrPanelContent').classList.remove('hidden');
     // If entered matches a specific manager's PIN, auto-select that manager
-    const matchedMgr = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === entered);
-  renderAll();
-if (matchedMgr && $('managerName')) {
-  $('managerName').innerHTML = `<option value="${esc(matchedMgr)}">${esc(matchedMgr)}</option>`;
-  $('managerName').value = matchedMgr;
+  const matchedMgr = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === entered);
+window.loggedMgr = matchedMgr ? matchedMgr.trim() : '';
+renderAll();
+if (window.loggedMgr && $('managerName')) {
+  $('managerName').innerHTML = `<option value="${esc(window.loggedMgr)}">${esc(window.loggedMgr)}</option>`;
+  $('managerName').value = window.loggedMgr;
   $('managerName').disabled = true;
   renderManagerList();
+}
 
 }
 
@@ -1178,15 +1180,21 @@ setInterval(() => {
 
 $('staffSearch').oninput = renderStaffTable;
 $('managerName').onchange = renderManagerList;
-
 function renderManagerList() {
- const m = String($('managerName').value || '').trim();
-const list = requests.filter(r => String(r.manager || '').trim() === m);
-
+  const norm = s => String(s || '').trim().replace(/\s+/g, ' ').replace(/[أإآ]/g, 'ا').replace(/\s*\/\s*/g, '/');
+  if (window.loggedMgr && $('managerName')) {
+    $('managerName').innerHTML = `<option value="${esc(window.loggedMgr)}">${esc(window.loggedMgr)}</option>`;
+    $('managerName').value = window.loggedMgr;
+    $('managerName').disabled = true;
+  }
+  const m = norm(window.loggedMgr || $('managerName').value);
+  const list = requests.filter(r => norm(r.manager) === m);
   $('managerList').innerHTML = list.length
     ? list.map(r => requestCardHtml(r, 'mgr')).join('')
-    : '<div class="empty">لا توجد طلبات إجازة موجهة لهذا المدير حاليًا.</div>';
+    : '<div class="empty">لا توجد طلبات إجازة موجهة لهذا المدير حالياً.</div>';
 }
+
+
 
 function renderStaffTable() {
   const q = ($('staffSearch').value || '').trim().toLowerCase();
