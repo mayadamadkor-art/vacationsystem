@@ -1038,7 +1038,8 @@ $('exportStaffBtn').onclick = () => {
 $('exportRequestsCsv').onclick = () => {
   downloadCsv('سجل_طلبات_الإجازات.csv', [
     ['الكود', 'الاسم', 'القسم', 'المدير', 'نوع الإجازة', 'الأيام', 'من', 'إلى', 'الحالة', 'سبب الرفض', 'تاريخ الطلب'],
-    ...requests.map(r => [r.code, r.employee, r.department, r.manager, r.kind, r.days, r.from, r.to, r.status, r.rejectReason, r.created])
+ ...requests.map(r => [r.code, r.employee, r.department, r.manager, r.kind, r.days, fmtDate(r.from), fmtDate(r.to), r.status, r.rejectReason, r.createdAt])
+
   ]);
 };
 
