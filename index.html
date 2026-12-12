@@ -1113,6 +1113,16 @@ async function pullFromSheets() {
     const data = await res.json();
     if (Array.isArray(data.roster) && data.roster.length > 0) roster = data.roster;
     if (Array.isArray(data.requests)) requests = data.requests;
+    if (Array.isArray(data.settings) && data.settings.length > 0) {
+  settings.managerPins = {};
+  data.settings.forEach(s => {
+    if (s.manager && s.pin) settings.managerPins[String(s.manager).trim()] = String(s.pin).trim();
+    if (s.hrPin) settings.hrPin = String(s.hrPin).trim();
+    if (s.defaultMgrPin) settings.mgrPin = String(s.defaultMgrPin).trim();
+    if (s.hrWa) settings.hrWa = String(s.hrWa).trim();
+  });
+}
+
     persist();
     $('syncStatusMsg').textContent = 'تم سحب وتحديث بيانات العمال والطلبات من Google Sheet بنجاح.';
     $('syncStatusMsg').style.color = 'var(--green)';
