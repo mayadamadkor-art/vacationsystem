@@ -850,7 +850,7 @@ let mgrUnlocked = false;
 function checkMgrPin(enteredPin) {
   const pin = String(enteredPin || '').trim();
   if (!pin) return false;
-  if (pin === settings.mgrPin) return true;
+ // if (pin === settings.mgrPin) return true;
   return Object.values(settings.managerPins || {}).some(p => String(p || '').trim() === pin);
 }
 $('unlockMgrBtn').onclick = () => {
@@ -866,10 +866,10 @@ $('unlockMgrBtn').onclick = () => {
       if (managers.includes(matchedMgr)) {
         $('managerName').innerHTML = managers.map(m => `<option>${esc(m)}</option>`).join('');
         $('managerName').value = matchedMgr;
-        $('managerName').disabled = true;
-
+        
       }
-    }
+    }$('managerName').disabled = true;
+
     renderAll();
   } else {
     $('mgrPinErr').textContent = 'الرقم السري غير صحيح.';
