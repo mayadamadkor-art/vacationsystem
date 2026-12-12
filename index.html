@@ -704,8 +704,8 @@ let requests = JSON.parse(localStorage.getItem(KEYS.requests) || '[]');
 let parsedSettings = null;
 try { parsedSettings = JSON.parse(localStorage.getItem(KEYS.settings) || 'null'); } catch(e) {}
 let settings = Object.assign({
-  mgrPin: '1234',
-  hrPin: '0000',
+  mgrPin: '998698741236',
+  hrPin: '1207',
   hrWa: '01107339429',
   sheetsUrl: 'https://script.google.com/macros/s/AKfycbxJ2dyttzLCB6OeCuGXzGxDc4vhN6nXYzOTlAsn15ZUNc4o0cOnpvw4GM36kbgp5F0/exec',
   managerPins: {},
@@ -862,13 +862,10 @@ $('unlockMgrBtn').onclick = () => {
     // If entered matches a specific manager's PIN, auto-select that manager
     const matchedMgr = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === entered);
     if (matchedMgr && $('managerName')) {
-      const managers = [...new Set(roster.map(x => x.manager).filter(Boolean))];
-      if (managers.includes(matchedMgr)) {
-        $('managerName').innerHTML = managers.map(m => `<option>${esc(m)}</option>`).join('');
-        $('managerName').value = matchedMgr;
-        
-      }
-    }$('managerName').disabled = true;
+  $('managerName').innerHTML = `<option value="${esc(matchedMgr)}">${esc(matchedMgr)}</option>`;
+  $('managerName').value = matchedMgr;
+  $('managerName').disabled = true;
+}
 
     renderAll();
   } else {
