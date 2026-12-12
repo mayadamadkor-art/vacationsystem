@@ -862,13 +862,13 @@ $('unlockMgrBtn').onclick = () => {
     $('mgrPanelContent').classList.remove('hidden');
     // If entered matches a specific manager's PIN, auto-select that manager
     const matchedMgr = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === entered);
-    if (matchedMgr && $('managerName')) {
+  renderAll();
+if (matchedMgr && $('managerName')) {
   $('managerName').innerHTML = `<option value="${esc(matchedMgr)}">${esc(matchedMgr)}</option>`;
   $('managerName').value = matchedMgr;
   $('managerName').disabled = true;
 }
 
-    renderAll();
   } else {
     $('mgrPinErr').textContent = 'الرقم السري غير صحيح.';
   }
