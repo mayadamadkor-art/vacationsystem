@@ -853,21 +853,31 @@ function checkMgrPin(enteredPin) {
   if (pin === settings.mgrPin) return true;
   return Object.values(settings.managerPins || {}).some(p => String(p || '').trim() === pin);
 }
+let lockedMgrName = null;
+
 $('unlockMgrBtn').onclick = () => {
   const entered = $('mgrPinInput').value.trim();
   if (checkMgrPin(entered)) {
     mgrUnlocked = true;
     $('mgrLockCard').classList.add('hidden');
     $('mgrPanelContent').classList.remove('hidden');
-    // If entered matches a specific manager's PIN, auto-select that manager
-    const matchedMgr = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === entered);
+
+    const matchedMgr = Object.keys(settings.managerPins || {}).find(
+      m => String(settings.managerPins[m] || '').trim() === entered
+    );
+
     if (matchedMgr && $('managerName')) {
-      const managers = [...new Set(roster.map(x => x.manager).filter(Boolean))];
-      if (managers.includes(matchedMgr)) {
-        $('managerName').innerHTML = managers.map(m => `<option>${esc(m)}</option>`).join('');
-        $('managerName').value = matchedMgr;
+      lockedMgrName = matchedMgr;
+      $('managerName').innerHTML = `<option value="${esc(matchedMgr)}">${esc(matchedMgr)}</option>`;
+      $('managerName').value = matchedMgr;
+      $('managerName').disabled = true;
+    } else {
+      lockedMgrName = null;
+      if ($('managerName')) {
+        $('managerName').disabled = false;
       }
     }
+
     renderAll();
   } else {
     $('mgrPinErr').textContent = 'الرقم السري غير صحيح.';
