@@ -687,6 +687,7 @@ const baseRoster = [
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDate = d => { const dt = new Date(d); return isNaN(dt) ? String(d || '').split(' ')[0] : dt.toLocaleDateString('en-GB'); };
 
 const KEYS = {
   roster: 'factory_leave_roster_v2',
@@ -839,7 +840,7 @@ function renderWorkerHistory() {
         <b>${esc(r.kind)} — ${esc(r.days)} يوم</b>
         <span class="status ${cls}">${esc(r.status)}</span>
       </div>
-      <p class="muted">من ${esc(r.from)} إلى ${esc(r.to)} | تاريخ الطلب: ${esc(r.created)}</p>
+      <p class="muted">من ${fmtDate(r.from)} إلى ${fmtDate(r.to)} | تاريخ الطلب: ${esc(r.created)}</p>
       ${r.rejectReason ? `<p style="color:var(--red);font-size:13px">سبب الرفض: ${esc(r.rejectReason)}</p>` : ''}
     </div>`;
   }).join('') : '<div class="empty">لا توجد طلبات مسجلة لهذا الكود حتى الآن.</div>';
@@ -945,7 +946,7 @@ function requestCardHtml(r, stage) {
       <span class="status ${cls}">${esc(r.status)}</span>
     </div>
     <p class="muted">القسم: ${esc(r.department)} | المدير: ${esc(r.manager)} | ${esc(r.created)}</p>
-    <p style="margin:6px 0"><b>${esc(r.kind)}</b> — ${esc(r.days)} يوم (من ${esc(r.from)} إلى ${esc(r.to)})</p>
+    <p style="margin:6px 0"><b>${esc(r.kind)}</b> — ${esc(r.days)} يوم (من ${fmtDate(r.from)} إلى ${fmtDate(r.to)})</p>
     ${r.notes ? `<p class="muted">ملاحظات: ${esc(r.notes)}</p>` : ''}
     ${r.rejectReason ? `<p style="color:var(--red);font-size:13px">سبب الرفض: ${esc(r.rejectReason)}</p>` : ''}
     ${btns}
