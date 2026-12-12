@@ -878,17 +878,6 @@ $('unlockMgrBtn').onclick = () => {
   }
 };
 
-
-$('unlockHrBtn').onclick = () => {
-  if ($('hrPinInput').value.trim() === settings.hrPin) {
-    $('hrLockCard').classList.add('hidden');
-    $('hrPanelContent').classList.remove('hidden');
-    renderAll();
-  } else {
-    $('hrPinErr').textContent = 'الرقم السري غير صحيح.';
-  }
-};
-
 $('unlockStaffBtn').onclick = () => {
   if ($('staffPinInput').value.trim() === settings.hrPin) {
     $('staffLockCard').classList.add('hidden');
