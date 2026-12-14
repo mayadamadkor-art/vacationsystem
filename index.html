@@ -303,7 +303,7 @@
   <section id="manager" class="panel hidden">
     <div id="mgrLockCard" class="card">
       <h2>دخول مدير القسم</h2>
-      <p class="muted" id="mgrLockHint">افتح رابطك الخاص ثم أدخل كلمة المرور الخاصة باسمك فقط. الرقم العام لا يفتح صفحة المدير.</p>
+      <p class="muted" id="mgrLockHint">افتح الرابط المرسل لك على واتساب. لو الصفحة لم تدخل تلقائيًا اكتب كلمة مرورك واضغط دخول.</p>
       <div class="grid">
         <div class="field">
           <label for="mgrPinInput">الرقم السري</label>
@@ -717,16 +717,71 @@ if (!settings.managerPins || typeof settings.managerPins !== 'object') settings.
 if (!settings.managerPhones || typeof settings.managerPhones !== 'object') settings.managerPhones = {};
 let selectedWorker = null;
 
-const urlParams = new URLSearchParams(window.location.search);
-const urlRole = (urlParams.get('role') || '').trim();
-let lockedManager = (urlParams.get('mgr') || urlParams.get('manager') || '').trim();
-const urlMgrKey = (urlParams.get('key') || urlParams.get('pin') || '').trim();
+const PUBLIC_APP_URL = 'https://mayadamadkor-art.github.io/vacationsystem/';
+let urlRole = 'worker';
+let lockedManager = '';
+let urlMgrKey = '';
 let mgrUnlocked = false;
 
+function normalizePin(v) {
+  const map = { '٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9' };
+  return String(v || '').replace(/[٠-٩۰-۹]/g, c => map[c] || c).replace(/\s+/g, '').trim();
+}
+
+function utf8ToB64url(str) {
+  const b64 = btoa(unescape(encodeURIComponent(str)));
+  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64urlToUtf8(str) {
+  let s = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return decodeURIComponent(escape(atob(s)));
+}
+function encodeMgrToken(name, pin) {
+  return utf8ToB64url(['mgr', String(name || ''), String(pin || '')].join('\u001f'));
+}
+function decodeMgrToken(token) {
+  try {
+    const parts = b64urlToUtf8(token).split('\u001f');
+    if (parts[0] !== 'mgr' || !parts[1]) return null;
+    return { name: parts[1], pin: parts[2] || '' };
+  } catch (e) { return null; }
+}
+
+function readLaunchParams() {
+  const q = new URLSearchParams(window.location.search || '');
+  let hashRaw = (window.location.hash || '').replace(/^#/, '');
+  if (hashRaw.startsWith('!')) hashRaw = hashRaw.slice(1);
+  const h = new URLSearchParams(hashRaw.startsWith('p=') || hashRaw.includes('=') ? hashRaw : '');
+  const get = k => (q.get(k) || h.get(k) || '').trim();
+  let role = get('role');
+  let mgr = get('mgr') || get('manager');
+  let key = get('key') || get('pin');
+  const token = get('p') || get('t');
+  if (token) {
+    const d = decodeMgrToken(token);
+    if (d) {
+      role = role || 'mgr';
+      mgr = mgr || d.name;
+      key = key || d.pin;
+    }
+  }
+  return { role: role || 'worker', mgr, key: normalizePin(key) };
+}
+
+(function bootParams() {
+  const p = readLaunchParams();
+  urlRole = p.role;
+  lockedManager = p.mgr;
+  urlMgrKey = p.key;
+})();
+
 function persist() {
-  localStorage.setItem(KEYS.roster, JSON.stringify(roster));
-  localStorage.setItem(KEYS.requests, JSON.stringify(requests));
-  localStorage.setItem(KEYS.settings, JSON.stringify(settings));
+  try {
+    localStorage.setItem(KEYS.roster, JSON.stringify(roster));
+    localStorage.setItem(KEYS.requests, JSON.stringify(requests));
+    localStorage.setItem(KEYS.settings, JSON.stringify(settings));
+  } catch (e) {}
   renderAll();
 }
 
@@ -745,16 +800,21 @@ function waLink(phone, text) {
 }
 
 function appBaseUrl() {
-  return window.location.origin + window.location.pathname;
+  const host = (window.location.hostname || '').toLowerCase();
+  if (window.location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1' || host === '') {
+    return PUBLIC_APP_URL;
+  }
+  let path = window.location.pathname || '/';
+  if (/index\.html$/i.test(path)) path = path.replace(/index\.html$/i, '');
+  if (!path.endsWith('/')) path += '/';
+  return window.location.origin + path;
 }
 
 function managerPortalUrl(managerName, pin) {
-  const u = new URL(appBaseUrl());
-  u.searchParams.set('role', 'mgr');
-  u.searchParams.set('mgr', managerName);
-  const key = String(pin || (settings.managerPins && settings.managerPins[managerName]) || '').trim();
-  if (key) u.searchParams.set('key', key);
-  return u.toString();
+  const key = normalizePin(pin || (settings.managerPins && settings.managerPins[managerName]) || '');
+  const token = encodeMgrToken(managerName, key);
+  const base = appBaseUrl();
+  return `${base}?p=${encodeURIComponent(token)}#p=${encodeURIComponent(token)}`;
 }
 
 function applyLockedManagerUI() {
@@ -891,35 +951,53 @@ function renderWorkerHistory() {
   }).join('') : '<div class="empty">لا توجد طلبات مسجلة لهذا الكود حتى الآن.</div>';
 }
 
+function rememberManagerPin(name, pin) {
+  if (!name || !pin) return;
+  if (!settings.managerPins || typeof settings.managerPins !== 'object') settings.managerPins = {};
+  settings.managerPins[name] = pin;
+  try { localStorage.setItem(KEYS.settings, JSON.stringify(settings)); } catch (e) {}
+}
+
 function checkMgrPin(enteredPin) {
-  const pin = String(enteredPin || '').trim();
+  const pin = normalizePin(enteredPin);
   if (!pin) return false;
-  if (lockedManager) {
-    const own = managerPinFor(lockedManager);
-    if (!own) return false;
-    return pin === own;
+  if (urlMgrKey && pin === urlMgrKey) {
+    if (lockedManager) rememberManagerPin(lockedManager, pin);
+    return true;
   }
-  const matched = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === pin);
+  if (lockedManager) {
+    const own = normalizePin(managerPinFor(lockedManager));
+    return own && pin === own;
+  }
+  const matched = Object.keys(settings.managerPins || {}).find(m => normalizePin(settings.managerPins[m]) === pin);
   if (matched) {
     lockedManager = matched;
     return true;
   }
   return false;
 }
-$('unlockMgrBtn').onclick = () => {
-  const entered = $('mgrPinInput').value.trim();
-  if (lockedManager && !managerPinFor(lockedManager) && entered) {
-    $('mgrPinErr').textContent = 'لم تُحفظ كلمة مرور خاصة لهذا المدير بعد. اطلب من الموارد البشرية تعيين كلمة مرور ثم إرسال الرابط.';
+function attemptMgrUnlock() {
+  const entered = $('mgrPinInput').value;
+  if (checkMgrPin(entered) || (urlMgrKey && !entered && lockedManager)) {
+    if (urlMgrKey && lockedManager) rememberManagerPin(lockedManager, urlMgrKey);
+    openManagerSession(lockedManager);
     return;
   }
-  if (checkMgrPin(entered)) {
-    openManagerSession(lockedManager);
-  } else {
-    $('mgrPinErr').textContent = lockedManager
-      ? 'كلمة المرور غير صحيحة لهذا المدير. الرقم العام لا يُستخدم هنا.'
-      : 'استخدم كلمة المرور الخاصة بك، وليس الرقم الافتراضي.';
+  if (!normalizePin(entered)) {
+    $('mgrPinErr').textContent = 'اكتب كلمة المرور الخاصة بك ثم اضغط دخول.';
+    return;
   }
-};
+  $('mgrPinErr').textContent = 'كلمة المرور غير صحيحة على هذا التليفون. افتح الرابط المرسل لك من الموارد البشرية ثم اضغط دخول.';
+}
+$('unlockMgrBtn').onclick = attemptMgrUnlock;
+if ($('mgrPinInput')) {
+  $('mgrPinInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      attemptMgrUnlock();
+    }
+  });
+}
 
 window.shareManagerLink = function(managerName) {
   const pin = managerPinFor(managerName);
@@ -929,7 +1007,7 @@ window.shareManagerLink = function(managerName) {
   }
   const link = managerPortalUrl(managerName, pin);
   const phone = (settings.managerPhones && settings.managerPhones[managerName]) || '';
-  const msg = `رابط مراجعة طلبات الإجازات الخاص بك يا أستاذ/ة ${managerName}:\nيفتح من أي تليفون بكلمة مرورك الخاصة فقط.\n\n${link}\n\nكلمة المرور: ${pin}`;
+  const msg = `رابط مراجعة طلبات الإجازات الخاص بك يا أستاذ/ة ${managerName}:\nاضغط الرابط ثم إن فتح داخل واتساب اختر «فتح في المتصفح».\n\n${link}\n\nكلمة المرور: ${pin}`;
   window.open(waLink(phone, msg), '_blank');
 };
 
@@ -1191,17 +1269,12 @@ async function pullFromSheets() {
 }
 
 function tryAutoUnlockManager() {
-  if (mgrUnlocked || urlRole !== 'mgr' || !lockedManager || !urlMgrKey) return;
-  const saved = managerPinFor(lockedManager);
-  if (saved && urlMgrKey !== saved) {
-    $('mgrPinErr').textContent = 'كلمة المرور في الرابط لا تطابق كلمة مرور هذا المدير. أدخل الكلمة الصحيحة.';
-    return;
+  if (mgrUnlocked) return;
+  if (urlRole !== 'mgr' && !lockedManager && !urlMgrKey) return;
+  if (lockedManager && urlMgrKey) {
+    rememberManagerPin(lockedManager, urlMgrKey);
+    openManagerSession(lockedManager);
   }
-  if (!saved) {
-    if (!settings.managerPins) settings.managerPins = {};
-    settings.managerPins[lockedManager] = urlMgrKey;
-  }
-  openManagerSession(lockedManager);
 }
 
 async function pushToSheets() {
@@ -1338,7 +1411,7 @@ if ($('quickSeedBtn')) {
 renderAll();
 
 (function applyRoleView() {
-  const role = urlRole || 'worker';
+  const role = urlRole || (lockedManager ? 'mgr' : 'worker');
   if (role === 'admin') return;
   if (role === 'hr') {
     document.querySelectorAll('.tabs button').forEach(b => {
