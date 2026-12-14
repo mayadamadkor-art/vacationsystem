@@ -303,7 +303,7 @@
   <section id="manager" class="panel hidden">
     <div id="mgrLockCard" class="card">
       <h2>دخول مدير القسم</h2>
-      <p class="muted">أدخل الرقم السري الخاص بالمديرين لعرض الطلبات والموافقة عليها (الافتراضي: <b>1234</b>).</p>
+      <p class="muted" id="mgrLockHint">افتح رابطك الخاص ثم أدخل كلمة المرور الخاصة باسمك فقط. الرقم العام لا يفتح صفحة المدير.</p>
       <div class="grid">
         <div class="field">
           <label for="mgrPinInput">الرقم السري</label>
@@ -320,8 +320,9 @@
       <div class="card">
         <h2>مراجعة طلبات القسم</h2>
         <div class="field">
-          <label for="managerName">اختر اسم مدير القسم</label>
+          <label for="managerName">مدير القسم</label>
           <select id="managerName"></select>
+          <span class="hint" id="mgrLockedNote"></span>
         </div>
         <div id="managerList" style="margin-top:14px"></div>
       </div>
@@ -385,18 +386,18 @@
           </div>
           <div class="field">
             <label for="newMgrPin">الرقم السري لمديري الأقسام</label>
-            <input id="newMgrPin" value="1098">
+            <input id="newMgrPin" value="1234">
           </div>
           <div class="field">
             <label for="newHrPin">الرقم السري للموارد البشرية</label>
-            <input id="newHrPin" value="1207">
+            <input id="newHrPin" value="0000">
           </div>
           <div class="field" style="justify-content:end">
             <div class="field full" style="margin-top:10px">
-            <label>كلمة مرور مستقلة لكل مدير قسم (اختياري — لو تركت فارغة يُستخدم الرقم العام للمديرين)</label>
-            <div style="overflow-x:auto;max-height:260px">
+            <label>كلمة مرور مستقلة لكل مدير — بعدها اضغط «إرسال رابط المدير» ليفتح من أي تليفون</label>
+            <div style="overflow-x:auto;max-height:320px">
               <table>
-                <thead><tr><th>اسم مدير القسم</th><th>كلمة المرور الخاصة به</th><th>رقم واتساب المدير</th></tr></thead>
+                <thead><tr><th>اسم مدير القسم</th><th>كلمة المرور الخاصة به</th><th>رقم واتساب المدير</th><th>رابط المدير</th></tr></thead>
                 <tbody id="perManagerPinsBody"></tbody>
               </table>
             </div>
@@ -716,6 +717,12 @@ if (!settings.managerPins || typeof settings.managerPins !== 'object') settings.
 if (!settings.managerPhones || typeof settings.managerPhones !== 'object') settings.managerPhones = {};
 let selectedWorker = null;
 
+const urlParams = new URLSearchParams(window.location.search);
+const urlRole = (urlParams.get('role') || '').trim();
+let lockedManager = (urlParams.get('mgr') || urlParams.get('manager') || '').trim();
+const urlMgrKey = (urlParams.get('key') || urlParams.get('pin') || '').trim();
+let mgrUnlocked = false;
+
 function persist() {
   localStorage.setItem(KEYS.roster, JSON.stringify(roster));
   localStorage.setItem(KEYS.requests, JSON.stringify(requests));
@@ -737,6 +744,44 @@ function waLink(phone, text) {
   return p ? `https://wa.me/${p}?text=${encText}` : `https://wa.me/?text=${encText}`;
 }
 
+function appBaseUrl() {
+  return window.location.origin + window.location.pathname;
+}
+
+function managerPortalUrl(managerName, pin) {
+  const u = new URL(appBaseUrl());
+  u.searchParams.set('role', 'mgr');
+  u.searchParams.set('mgr', managerName);
+  const key = String(pin || (settings.managerPins && settings.managerPins[managerName]) || '').trim();
+  if (key) u.searchParams.set('key', key);
+  return u.toString();
+}
+
+function applyLockedManagerUI() {
+  if (!lockedManager || !$('managerName')) return;
+  const managers = [...new Set(roster.map(x => x.manager).filter(Boolean))];
+  $('managerName').innerHTML = managers.map(m => `<option>${esc(m)}</option>`).join('');
+  if (!managers.includes(lockedManager) && lockedManager) {
+    $('managerName').insertAdjacentHTML('afterbegin', `<option>${esc(lockedManager)}</option>`);
+  }
+  $('managerName').value = lockedManager;
+  $('managerName').disabled = true;
+  if ($('mgrLockedNote')) $('mgrLockedNote').textContent = 'هذه الصفحة خاصة بمدير: ' + lockedManager;
+}
+
+function openManagerSession(managerName) {
+  lockedManager = managerName || lockedManager;
+  mgrUnlocked = true;
+  $('mgrLockCard').classList.add('hidden');
+  $('mgrPanelContent').classList.remove('hidden');
+  applyLockedManagerUI();
+  renderAll();
+}
+
+function managerPinFor(name) {
+  return String((settings.managerPins && settings.managerPins[name]) || '').trim();
+}
+
 // Tabs
 document.querySelectorAll('.tabs button').forEach(btn => {
   btn.onclick = () => {
@@ -749,7 +794,7 @@ document.querySelectorAll('.tabs button').forEach(btn => {
 
 // Share App Link
 $('shareAppBtn').onclick = () => {
-  const url = window.location.href;
+  const url = appBaseUrl() + '?role=worker';
   const msg = `نظام طلبات الإجازات بالمصنع:\nاضغط على الرابط لتقديم طلب الإجازة بالكود الوظيفي:\n${url}`;
   window.open(waLink('', msg), '_blank');
 };
@@ -820,7 +865,8 @@ $('requestForm').onsubmit = e => {
     pushToSheets();
   }
 
-  const waMsg = `طلب إجازة جديد:\nالعامل: ${req.employee} (كود ${req.code})\nالقسم: ${req.department}\nالنوع: ${req.kind} (${req.days} يوم)\nمن: ${req.from} إلى: ${req.to}\nبرجاء المراجعة والموافقة من الرابط.`;
+  const mgrLink = managerPortalUrl(req.manager);
+  const waMsg = `طلب إجازة جديد:\nالعامل: ${req.employee} (كود ${req.code})\nالقسم: ${req.department}\nالنوع: ${req.kind} (${req.days} يوم)\nمن: ${req.from} إلى: ${req.to}\n\nرابط مراجعة طلبات قسمك (يفتح من أي تليفون بكلمة مرورك الخاصة):\n${mgrLink}`;
   const mgrPhone = (settings.managerPhones && settings.managerPhones[req.manager]) ? settings.managerPhones[req.manager] : '';
   $('notifyManagerWa').href = waLink(mgrPhone, waMsg);
   $('submitSuccessBox').classList.remove('hidden');
@@ -845,35 +891,46 @@ function renderWorkerHistory() {
   }).join('') : '<div class="empty">لا توجد طلبات مسجلة لهذا الكود حتى الآن.</div>';
 }
 
-// PIN Unlocks
-let mgrUnlocked = false;
 function checkMgrPin(enteredPin) {
   const pin = String(enteredPin || '').trim();
   if (!pin) return false;
-  if (pin === settings.mgrPin) return true;
-  return Object.values(settings.managerPins || {}).some(p => String(p || '').trim() === pin);
+  if (lockedManager) {
+    const own = managerPinFor(lockedManager);
+    if (!own) return false;
+    return pin === own;
+  }
+  const matched = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === pin);
+  if (matched) {
+    lockedManager = matched;
+    return true;
+  }
+  return false;
 }
 $('unlockMgrBtn').onclick = () => {
   const entered = $('mgrPinInput').value.trim();
-  if (checkMgrPin(entered)) {
-    mgrUnlocked = true;
-    $('mgrLockCard').classList.add('hidden');
-    $('mgrPanelContent').classList.remove('hidden');
-    // If entered matches a specific manager's PIN, auto-select that manager
-    const matchedMgr = Object.keys(settings.managerPins || {}).find(m => String(settings.managerPins[m] || '').trim() === entered);
-    if (matchedMgr && $('managerName')) {
-      const managers = [...new Set(roster.map(x => x.manager).filter(Boolean))];
-      if (managers.includes(matchedMgr)) {
-        $('managerName').innerHTML = managers.map(m => `<option>${esc(m)}</option>`).join('');
-        $('managerName').value = matchedMgr;
-        $('managerName').disabled = true;
-
-      }
-    }
-    renderAll();
-  } else {
-    $('mgrPinErr').textContent = 'الرقم السري غير صحيح.';
+  if (lockedManager && !managerPinFor(lockedManager) && entered) {
+    $('mgrPinErr').textContent = 'لم تُحفظ كلمة مرور خاصة لهذا المدير بعد. اطلب من الموارد البشرية تعيين كلمة مرور ثم إرسال الرابط.';
+    return;
   }
+  if (checkMgrPin(entered)) {
+    openManagerSession(lockedManager);
+  } else {
+    $('mgrPinErr').textContent = lockedManager
+      ? 'كلمة المرور غير صحيحة لهذا المدير. الرقم العام لا يُستخدم هنا.'
+      : 'استخدم كلمة المرور الخاصة بك، وليس الرقم الافتراضي.';
+  }
+};
+
+window.shareManagerLink = function(managerName) {
+  const pin = managerPinFor(managerName);
+  if (!pin) {
+    alert('عيّن كلمة مرور خاصة لهذا المدير ثم اضغط حفظ الإعدادات قبل إرسال الرابط.');
+    return;
+  }
+  const link = managerPortalUrl(managerName, pin);
+  const phone = (settings.managerPhones && settings.managerPhones[managerName]) || '';
+  const msg = `رابط مراجعة طلبات الإجازات الخاص بك يا أستاذ/ة ${managerName}:\nيفتح من أي تليفون بكلمة مرورك الخاصة فقط.\n\n${link}\n\nكلمة المرور: ${pin}`;
+  window.open(waLink(phone, msg), '_blank');
 };
 
 $('unlockHrBtn').onclick = () => {
@@ -898,7 +955,7 @@ $('unlockStaffBtn').onclick = () => {
 
 // Decisions
 window.decideRequest = (id, stage, decision) => {
-  const r = requests.find(x => x.id == id);
+  const r = requests.find(x => x.id === id);
   if (!r) return;
   if (decision === 'reject') {
     const reason = prompt('اكتب سبب الرفض ليصل للعامل (اختياري):') || 'لم يتم تحديد سبب';
@@ -1077,8 +1134,8 @@ $('resetRosterBtn').onclick = () => {
 // Settings
 $('saveSettingsBtn').onclick = () => {
   settings.hrWa = $('hrWhatsappNum').value.trim();
-  settings.mgrPin = $('newMgrPin').value.trim() || '1098';
-  settings.hrPin = $('newHrPin').value.trim() || '1207';
+  settings.mgrPin = $('newMgrPin').value.trim() || '1234';
+  settings.hrPin = $('newHrPin').value.trim() || '0000';
   if ($('sheetsWebAppUrl')) settings.sheetsUrl = $('sheetsWebAppUrl').value.trim();
   const nextPins = {};
   document.querySelectorAll('.mgr-individual-pin').forEach(inp => {
@@ -1096,7 +1153,8 @@ $('saveSettingsBtn').onclick = () => {
   });
   settings.managerPhones = nextPhones;
   persist();
-  $('settingsMsg').textContent = 'تم حفظ الإعدادات وكلمات المرور بنجاح.';
+  if (settings.sheetsUrl) pushToSheets();
+  $('settingsMsg').textContent = 'تم حفظ الإعدادات وكلمات المرور، وتم رفعها للورقة المشتركة حتى تعمل من أي تليفون.';
 };
 
 async function pullFromSheets() {
@@ -1114,13 +1172,36 @@ async function pullFromSheets() {
     const data = await res.json();
     if (Array.isArray(data.roster) && data.roster.length > 0) roster = data.roster;
     if (Array.isArray(data.requests)) requests = data.requests;
+    if (data.settings && typeof data.settings === 'object') {
+      const keepUrl = settings.sheetsUrl;
+      settings = Object.assign({}, settings, data.settings);
+      settings.sheetsUrl = keepUrl;
+      if (!settings.managerPins || typeof settings.managerPins !== 'object') settings.managerPins = {};
+      if (!settings.managerPhones || typeof settings.managerPhones !== 'object') settings.managerPhones = {};
+    }
     persist();
     $('syncStatusMsg').textContent = 'تم سحب وتحديث بيانات العمال والطلبات من Google Sheet بنجاح.';
     $('syncStatusMsg').style.color = 'var(--green)';
+    tryAutoUnlockManager();
   } catch (err) {
     $('syncStatusMsg').textContent = 'تعذر الاتصال بالرابط. تأكد من نشر Apps Script كـ Web App بصلاحية (Anyone).';
     $('syncStatusMsg').style.color = 'var(--red)';
+    tryAutoUnlockManager();
   }
+}
+
+function tryAutoUnlockManager() {
+  if (mgrUnlocked || urlRole !== 'mgr' || !lockedManager || !urlMgrKey) return;
+  const saved = managerPinFor(lockedManager);
+  if (saved && urlMgrKey !== saved) {
+    $('mgrPinErr').textContent = 'كلمة المرور في الرابط لا تطابق كلمة مرور هذا المدير. أدخل الكلمة الصحيحة.';
+    return;
+  }
+  if (!saved) {
+    if (!settings.managerPins) settings.managerPins = {};
+    settings.managerPins[lockedManager] = urlMgrKey;
+  }
+  openManagerSession(lockedManager);
 }
 
 async function pushToSheets() {
@@ -1139,7 +1220,7 @@ async function pushToSheets() {
       method: 'POST',
       mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'syncAll', roster, requests })
+      body: JSON.stringify({ action: 'syncAll', roster, requests, settings })
     });
     $('syncStatusMsg').textContent = 'تم إرسال طلب المزامنة إلى Google Sheet بنجاح.';
     $('syncStatusMsg').style.color = 'var(--green)';
@@ -1199,9 +1280,15 @@ function renderAll() {
   // Managers dropdown
   const managers = [...new Set(roster.map(x => x.manager).filter(Boolean))];
   const sel = $('managerName');
-  const old = sel.value;
+  const old = lockedManager || sel.value;
   sel.innerHTML = managers.map(m => `<option>${esc(m)}</option>`).join('');
   if (managers.includes(old)) sel.value = old;
+  if (lockedManager) {
+    applyLockedManagerUI();
+  } else {
+    sel.disabled = false;
+    if ($('mgrLockedNote')) $('mgrLockedNote').textContent = '';
+  }
   renderManagerList();
 
   // HR stats & list
@@ -1226,8 +1313,9 @@ function renderAll() {
       const curPhone = (settings.managerPhones && settings.managerPhones[m]) ? settings.managerPhones[m] : '';
       return `<tr>
         <td><b>${esc(m)}</b></td>
-        <td><input type="text" class="mgr-individual-pin" data-manager="${esc(m)}" value="${esc(curVal)}" placeholder="اتركه فارغًا لاستخدام الرقم العام (${esc(settings.mgrPin)})" style="padding:7px 10px"></td>
+        <td><input type="text" class="mgr-individual-pin" data-manager="${esc(m)}" value="${esc(curVal)}" placeholder="كلمة مرور هذا المدير فقط" style="padding:7px 10px"></td>
         <td><input type="text" inputmode="tel" class="mgr-individual-phone" data-manager="${esc(m)}" value="${esc(curPhone)}" placeholder="مثال: 010xxxxxxxx" style="padding:7px 10px"></td>
+        <td><button type="button" class="btn small wa" onclick="shareManagerLink('${esc(m)}')">إرسال الرابط واتساب</button></td>
       </tr>`;
     }).join('');
     if (activeFocused) {
@@ -1248,21 +1336,38 @@ if ($('quickSeedBtn')) {
 }
 
 renderAll();
-  (function() {
-  const role = new URLSearchParams(window.location.search).get('role') || 'worker';
+
+(function applyRoleView() {
+  const role = urlRole || 'worker';
   if (role === 'admin') return;
-  const targetTab = role === 'mgr' ? 1 : 0;
-  document.querySelectorAll('button, [role="tab"], .tab, .nav-btn').forEach(btn => {
-    const txt = btn.textContent.trim();
-    if (txt.includes('1.') || txt.includes('2.') || txt.includes('3.') || txt.includes('4.')) {
-      btn.style.display = 'none';
-    }
-    if ((role === 'worker' && txt.includes('1.')) || (role === 'mgr' && txt.includes('2.'))) {
-      btn.click();
+  if (role === 'hr') {
+    document.querySelectorAll('.tabs button').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === 'hr');
+      if (b.dataset.tab !== 'hr' && b.dataset.tab !== 'staff') b.style.display = 'none';
+    });
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('hidden', p.id !== 'hr'));
+    return;
+  }
+  document.querySelectorAll('.tabs button').forEach(btn => {
+    const tab = btn.dataset.tab;
+    if (role === 'mgr') {
+      btn.style.display = tab === 'manager' ? '' : 'none';
+      btn.classList.toggle('active', tab === 'manager');
+    } else {
+      btn.style.display = tab === 'employee' ? '' : 'none';
+      btn.classList.toggle('active', tab === 'employee');
     }
   });
+  const target = role === 'mgr' ? 'manager' : 'employee';
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('hidden', p.id !== target));
+  if (role === 'mgr' && lockedManager) {
+    if ($('mgrLockHint')) {
+      $('mgrLockHint').innerHTML = 'صفحة مدير القسم: <b>' + esc(lockedManager) + '</b>. أدخل كلمة مرورك الخاصة فقط (ليست الرقم الافتراضي). الرابط يعمل من أي تليفون.';
+    }
+    applyLockedManagerUI();
+    tryAutoUnlockManager();
+  }
 })();
-
 </script>
 </body>
 </html>
