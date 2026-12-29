@@ -689,6 +689,33 @@ const baseRoster = [
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+// ===== تنظيف البيانات القادمة من الشيت (توقيت القاهرة) =====
+const TZ_CAIRO = 'Africa/Cairo';
+function cleanDate(v) {
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (isNaN(d)) return s;
+  return d.toLocaleDateString('en-CA', { timeZone: TZ_CAIRO }); // yyyy-MM-dd
+}
+function fixPhone(p) {
+  const s = String(p ?? '').trim();
+  return /^1\d{9}$/.test(s) ? '0' + s : s;
+}
+function cleanWorker(w) {
+  return Object.assign({}, w, { code: String(w.code ?? '').trim(), phone: fixPhone(w.phone) });
+}
+function cleanRequest(r) {
+  return Object.assign({}, r, {
+    id: Number(r.id) || r.id,
+    code: String(r.code ?? '').trim(),
+    phone: fixPhone(r.phone),
+    from: cleanDate(r.from),
+    to: cleanDate(r.to)
+  });
+}
+
 const KEYS = {
   roster: 'factory_leave_roster_v2',
   requests: 'factory_leave_requests_v2',
@@ -701,7 +728,8 @@ let roster = (Array.isArray(parsedRoster) && parsedRoster.length > 0) ? parsedRo
 if (!Array.isArray(parsedRoster) || parsedRoster.length === 0) {
   try { localStorage.setItem(KEYS.roster, JSON.stringify(roster)); } catch(e) {}
 }
-let requests = JSON.parse(localStorage.getItem(KEYS.requests) || '[]');
+let requests = [];
+try { requests = (JSON.parse(localStorage.getItem(KEYS.requests) || '[]') || []).map(cleanRequest); } catch(e) { requests = []; }
 let parsedSettings = null;
 try { parsedSettings = JSON.parse(localStorage.getItem(KEYS.settings) || 'null'); } catch(e) {}
 let settings = Object.assign({
@@ -917,13 +945,11 @@ $('requestForm').onsubmit = e => {
     notes: $('notes').value.trim(),
     status: 'بانتظار مدير القسم',
     rejectReason: '',
-    created: new Date().toLocaleString('ar-EG')
+    created: new Date().toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })
   };
   requests.unshift(req);
   persist();
-  if (settings.sheetsUrl) {
-    pushToSheets();
-  }
+  pushRequest(req);
 
   const mgrLink = managerPortalUrl(req.manager);
   const waMsg = `طلب إجازة جديد:\nالعامل: ${req.employee} (كود ${req.code})\nالقسم: ${req.department}\nالنوع: ${req.kind} (${req.days} يوم)\nمن: ${req.from} إلى: ${req.to}\n\nرابط مراجعة طلبات قسمك (يفتح من أي تليفون بكلمة مرورك الخاصة):\n${mgrLink}`;
@@ -937,7 +963,7 @@ $('requestForm').onsubmit = e => {
 
 function renderWorkerHistory() {
   if (!selectedWorker) return;
-  const mine = requests.filter(r => r.code === selectedWorker.code);
+  const mine = requests.filter(r => String(r.code) === String(selectedWorker.code));
   $('workerHistoryList').innerHTML = mine.length ? mine.map(r => {
     const cls = r.status.includes('مرفوض') ? 'no' : r.status.includes('مقبول') ? 'ok' : '';
     return `<div class="request">
@@ -1033,7 +1059,7 @@ $('unlockStaffBtn').onclick = () => {
 
 // Decisions
 window.decideRequest = (id, stage, decision) => {
-  const r = requests.find(x => x.id === id);
+  const r = requests.find(x => String(x.id) === String(id));
   if (!r) return;
   if (decision === 'reject') {
     const reason = prompt('اكتب سبب الرفض ليصل للعامل (اختياري):') || 'لم يتم تحديد سبب';
@@ -1045,9 +1071,7 @@ window.decideRequest = (id, stage, decision) => {
     r.status = 'مقبول نهائيًا';
   }
   persist();
-  if (settings.sheetsUrl) {
-    pushToSheets();
-  }
+  pushRequest(r);
 };
 
 function requestCardHtml(r, stage) {
@@ -1248,8 +1272,20 @@ async function pullFromSheets() {
     $('syncStatusMsg').style.color = 'var(--muted)';
     const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=getAll');
     const data = await res.json();
-    if (Array.isArray(data.roster) && data.roster.length > 0) roster = data.roster;
-    if (Array.isArray(data.requests)) requests = data.requests;
+    if (Array.isArray(data.roster) && data.roster.length > 0) roster = data.roster.map(cleanWorker);
+    if (Array.isArray(data.requests)) {
+      // دمج بدل الاستبدال: لا يضيع أي طلب موجود محليًا أو في الشيت
+      const rank = s => (String(s).includes('مرفوض') || s === 'مقبول نهائيًا') ? 2 : (s === 'بانتظار الموارد البشرية' ? 1 : 0);
+      const map = new Map(data.requests.map(cleanRequest).map(r => [String(r.id), r]));
+      requests.forEach(l => {
+        const r = map.get(String(l.id));
+        if (!r || rank(l.status) > rank(r.status)) {
+          map.set(String(l.id), l);
+          pushRequest(l);
+        }
+      });
+      requests = [...map.values()].sort((a, b) => Number(b.id) - Number(a.id));
+    }
     if (data.settings && typeof data.settings === 'object') {
       const keepUrl = settings.sheetsUrl;
       settings = Object.assign({}, settings, data.settings);
@@ -1277,6 +1313,20 @@ function tryAutoUnlockManager() {
   }
 }
 
+// إرسال طلب واحد فقط (إضافة/تحديث بالـ id) دون المساس ببقية الطلبات
+async function pushRequest(req) {
+  const url = settings.sheetsUrl;
+  if (!url) return;
+  try {
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'upsertRequest', request: req })
+    });
+  } catch (e) {}
+}
+
 async function pushToSheets() {
   const url = ($('sheetsWebAppUrl') ? $('sheetsWebAppUrl').value.trim() : '') || settings.sheetsUrl;
   if (!url) {
@@ -1293,9 +1343,9 @@ async function pushToSheets() {
       method: 'POST',
       mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'syncAll', roster, requests, settings })
+      body: JSON.stringify({ action: 'syncAll', roster, settings })
     });
-    $('syncStatusMsg').textContent = 'تم إرسال طلب المزامنة إلى Google Sheet بنجاح.';
+    $('syncStatusMsg').textContent = 'تم إرسال الكشف والإعدادات إلى Google Sheet بنجاح (الطلبات تُحفظ تلقائيًا لحظة تقديمها).';
     $('syncStatusMsg').style.color = 'var(--green)';
   } catch (err) {
     $('syncStatusMsg').textContent = 'حدث خطأ أثناء إرسال البيانات إلى Google Sheet.';
@@ -1333,7 +1383,7 @@ function renderManagerList() {
 function renderStaffTable() {
   const q = ($('staffSearch').value || '').trim().toLowerCase();
   const filtered = roster.filter(w =>
-    !q || w.code.toLowerCase().includes(q) || w.name.toLowerCase().includes(q) || w.department.toLowerCase().includes(q)
+    !q || String(w.code).toLowerCase().includes(q) || String(w.name).toLowerCase().includes(q) || String(w.department).toLowerCase().includes(q)
   );
   $('totalStaffCount').textContent = roster.length;
   $('staffTableBody').innerHTML = filtered.map(w => `<tr>
