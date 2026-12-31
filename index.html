@@ -394,6 +394,7 @@ const statusCls = s => String(s).includes('مرفوض') ? 'no' : String(s).inclu
 document.querySelectorAll('.tabs button').forEach(btn => {
   btn.onclick = () => {
     const tab = btn.dataset.tab;
+    if (tab === 'manager') initMgrNames();
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.panel').forEach(p => p.classList.toggle('hidden', p.id !== tab));
   };
@@ -741,10 +742,30 @@ document.addEventListener('click', async e => {
   }
 });
 
+// ---------- قائمة أسماء المديرين (عند فتح صفحة المدير بدون رابط شخصي) ----------
+let mgrNamesLoaded = false;
+async function initMgrNames() {
+  if (lockedManager || mgrNamesLoaded) return;
+  mgrNamesLoaded = true;
+  $('mgrNameField').classList.remove('hidden');
+  const r = await api('managerNames');
+  const names = r.ok ? r.names : [];
+  $('mgrNameSelect').innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
+  if (!names.length) {
+    mgrNamesLoaded = false;
+    $('mgrPinErr').textContent = r.ok ? 'لا يوجد مديرين لديهم كلمة مرور بعد. عيّن كلمات المرور من صفحة الموارد البشرية.' : errText(r);
+    return;
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED_KEY) || 'null');
+    if (saved && names.includes(saved.name)) $('mgrNameSelect').value = saved.name;
+  } catch (e) {}
+}
+
 // ---------- عرض الصفحة حسب الدور ----------
 (function applyRoleView() {
   const role = urlRole || 'worker';
-  if (role === 'admin') return;
+  if (role === 'admin') { initMgrNames(); return; }
   const allowed = role === 'hr' ? ['hr', 'staff'] : role === 'mgr' ? ['manager'] : ['employee'];
   document.querySelectorAll('.tabs button').forEach(b => {
     b.style.display = allowed.includes(b.dataset.tab) ? '' : 'none';
@@ -757,11 +778,7 @@ document.addEventListener('click', async e => {
     if (lockedManager) {
       $('mgrLockHint').innerHTML = 'صفحة مدير القسم: <b>' + esc(lockedManager) + '</b>. اكتب كلمة مرورك الخاصة.';
     } else {
-      $('mgrNameField').classList.remove('hidden');
-      api('managerNames').then(r => {
-        $('mgrNameSelect').innerHTML = (r.ok ? r.names : []).map(n => `<option>${esc(n)}</option>`).join('');
-        if (saved && r.ok && r.names.includes(saved.name)) $('mgrNameSelect').value = saved.name;
-      });
+      initMgrNames();
     }
     if (saved && saved.name && saved.pin && (!lockedManager || saved.name === lockedManager)) mgrLogin(saved.pin, true, saved.name);
   }
