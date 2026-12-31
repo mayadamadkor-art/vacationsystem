@@ -139,19 +139,24 @@
   <section id="manager" class="panel hidden">
     <div id="mgrLockCard" class="card">
       <h2>دخول مدير القسم</h2>
-      <p class="muted" id="mgrLockHint">افتح الرابط الخاص بك المرسل من الموارد البشرية، ثم اكتب كلمة مرورك لو لم تدخل الصفحة تلقائيًا.</p>
+      <p class="muted" id="mgrLockHint">اكتب كلمة المرور الخاصة بك للدخول. كلمة المرور تصلك من الموارد البشرية في رسالة منفصلة عن الرابط.</p>
       <div class="grid">
+        <div class="field full hidden" id="mgrNameField"><label for="mgrNameSelect">اسم المدير</label><select id="mgrNameSelect"></select></div>
         <div class="field">
           <label for="mgrPinInput">كلمة المرور</label>
           <input id="mgrPinInput" type="password" autocomplete="off" placeholder="****">
         </div>
         <div class="field" style="justify-content:end"><button class="btn primary" id="unlockMgrBtn">دخول</button></div>
+        <div class="field full"><label style="display:flex;gap:8px;align-items:center;font-weight:normal"><input type="checkbox" id="mgrRemember" checked style="width:auto"> تذكرني على هذا الجهاز (لا تفعّلها على جهاز مشترك)</label></div>
       </div>
       <p id="mgrPinErr" class="hint" style="color:var(--red)"></p>
     </div>
     <div id="mgrPanelContent" class="hidden">
       <div class="card">
-        <h2 id="mgrTitle">مراجعة طلبات القسم</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+          <h2 id="mgrTitle" style="margin:0">مراجعة طلبات القسم</h2>
+          <button class="btn small" id="mgrLogoutBtn">تسجيل الخروج</button>
+        </div>
         <div id="managerList"></div>
       </div>
     </div>
@@ -214,7 +219,7 @@
 
       <div class="card">
         <h2>إعدادات الأرقام السرية وواتساب</h2>
-        <div class="notice">كلمات المرور تُحفظ مشفّرة على السيرفر ولا يمكن عرضها. لتغيير كلمة مرور مدير اكتب الجديدة (4 أرقام/حروف على الأقل ولا تكون سهلة مثل 1234) ثم اضغط «حفظ». ولإرسال رابطه اكتب كلمة المرور في الخانة قبل الضغط على «إرسال الرابط».</div>
+        <div class="notice">كلمات المرور تُحفظ مشفّرة على السيرفر ولا يمكن عرضها. لتغيير كلمة مرور مدير اكتب الجديدة (4 خانات على الأقل ولا تكون سهلة مثل 1234) ثم اضغط «حفظ». الرابط لا يحتوي على كلمة مرور، وتُرسل كلمة المرور في رسالة منفصلة بزر «إرسال كلمة المرور» (اكتبها في الخانة قبل الضغط).</div>
         <div class="grid">
           <div class="field"><label for="hrWhatsappNum">رقم واتساب الموارد البشرية</label><input id="hrWhatsappNum" inputmode="tel"></div>
           <div class="field"><label for="newHrPin">رقم سري جديد للموارد البشرية (اتركه فارغًا لعدم التغيير)</label><input id="newHrPin" type="password" autocomplete="new-password"></div>
@@ -373,7 +378,7 @@ function appBaseUrl() {
   return location.origin + path;
 }
 function managerPortalUrl(name, pin) {
-  const t = encodeURIComponent(encodeMgrToken(name, normalizePin(pin)));
+  const t = encodeURIComponent(encodeMgrToken(name, '')); // الرابط بدون كلمة مرور
   return `${appBaseUrl()}?p=${t}#p=${t}`;
 }
 function downloadCsv(filename, rows) {
@@ -502,23 +507,45 @@ window.decide = async (id, stage, decision) => {
 
 // ---------- مدير القسم ----------
 const mgr = { name: lockedManager, pin: '', requests: [] };
+const SAVED_KEY = 'leave_mgr_saved_v3';
 let mgrTimer = null;
-async function mgrLogin(pin) {
-  if (!mgr.name) { $('mgrPinErr').textContent = 'افتح الرابط الخاص بك المرسل من الموارد البشرية.'; return; }
+async function mgrLogin(pin, silent, nameOverride) {
+  const name = nameOverride || lockedManager || $('mgrNameSelect').value;
+  if (!name) { if (!silent) $('mgrPinErr').textContent = 'اختر اسمك من القائمة.'; return false; }
   pin = normalizePin(pin);
-  if (!pin) { $('mgrPinErr').textContent = 'اكتب كلمة المرور ثم اضغط دخول.'; return; }
-  const r = await api('mgrData', { manager: mgr.name, pin });
-  if (!r.ok) { $('mgrPinErr').textContent = errText(r); return; }
-  mgr.pin = pin; mgr.requests = r.requests; waHrNumber = r.hrWa || '';
+  if (!pin) { if (!silent) $('mgrPinErr').textContent = 'اكتب كلمة المرور ثم اضغط دخول.'; return false; }
+  const r = await api('mgrData', { manager: name, pin });
+  if (!r.ok) {
+    if (silent && r.error === 'auth') { try { localStorage.removeItem(SAVED_KEY); } catch (e) {} }
+    else if (!silent) $('mgrPinErr').textContent = errText(r);
+    return false;
+  }
+  mgr.name = name; mgr.pin = pin; mgr.requests = r.requests; waHrNumber = r.hrWa || '';
+  try {
+    if ($('mgrRemember').checked) localStorage.setItem(SAVED_KEY, JSON.stringify({ name, pin }));
+    else localStorage.removeItem(SAVED_KEY);
+  } catch (e) {}
+  $('mgrPinInput').value = ''; $('mgrPinErr').textContent = '';
   $('mgrLockCard').classList.add('hidden');
   $('mgrPanelContent').classList.remove('hidden');
-  $('mgrTitle').textContent = 'مراجعة طلبات القسم — ' + mgr.name;
+  $('mgrTitle').textContent = 'مراجعة طلبات القسم — ' + name;
   renderMgr();
   clearInterval(mgrTimer);
   mgrTimer = setInterval(() => { if (document.visibilityState === 'visible') mgrRefresh(); }, 25000);
+  return true;
 }
+function mgrLogout() {
+  try { localStorage.removeItem(SAVED_KEY); } catch (e) {}
+  clearInterval(mgrTimer);
+  mgr.pin = ''; mgr.requests = [];
+  $('managerList').innerHTML = '';
+  $('mgrPanelContent').classList.add('hidden');
+  $('mgrLockCard').classList.remove('hidden');
+}
+$('mgrLogoutBtn').onclick = mgrLogout;
 async function mgrRefresh() {
   const r = await api('mgrData', { manager: mgr.name, pin: mgr.pin });
+  if (!r.ok && r.error === 'auth') { mgrLogout(); return; }
   if (r.ok) { mgr.requests = r.requests; waHrNumber = r.hrWa || ''; renderMgr(); }
 }
 function renderMgr() {
@@ -604,7 +631,7 @@ function renderHrManagers() {
     <td><b>${esc(m.name)}</b></td>
     <td><input type="text" autocomplete="off" class="mgr-pin" data-manager="${esc(m.name)}" placeholder="${m.hasPin ? 'محفوظة — اكتب لتغييرها' : 'لم تُعيَّن بعد'}" style="padding:7px 10px"></td>
     <td><input type="text" inputmode="tel" class="mgr-phone" data-manager="${esc(m.name)}" value="${esc(m.phone)}" placeholder="010xxxxxxxx" style="padding:7px 10px"></td>
-    <td><span class="hint">${m.hasPin ? '✔ مفعّل' : '✖ بلا كلمة مرور'}</span><br><button type="button" class="btn small wa" data-act="share" data-m="${esc(m.name)}">إرسال الرابط واتساب</button></td>
+    <td><span class="hint">${m.hasPin ? '✔ مفعّل' : '✖ بلا كلمة مرور'}</span><br><button type="button" class="btn small wa" data-act="share" data-m="${esc(m.name)}">إرسال الرابط</button> <button type="button" class="btn small wa" data-act="sharepin" data-m="${esc(m.name)}">إرسال كلمة المرور</button></td>
   </tr>`).join('');
 }
 $('saveSettingsBtn').onclick = async () => {
@@ -620,7 +647,7 @@ $('saveSettingsBtn').onclick = async () => {
   if (!r.ok) { $('settingsMsg').textContent = errText(r); return; }
   if (newHrPin) hr.pin = normalizePin(newHrPin);
   $('newHrPin').value = '';
-  $('settingsMsg').textContent = 'تم الحفظ. كلمات المرور مخزنة مشفّرة. لإرسال رابط مدير اكتب كلمة مروره في الخانة ثم اضغط «إرسال الرابط» (قبل تحديث الصفحة).';
+  $('settingsMsg').textContent = 'تم الحفظ. كلمات المرور مخزنة مشفّرة. لإرسال كلمة مرور مدير اكتبها في الخانة ثم اضغط «إرسال كلمة المرور» (قبل تحديث الصفحة).';
   await hrRefresh();
   hr.managers.forEach(m => { const el = document.querySelector(`.mgr-pin[data-manager="${CSS.escape(m.name)}"]`); if (el && pins[m.name]) el.value = pins[m.name]; });
   renderHrManagersKeepPins(pins);
@@ -699,14 +726,18 @@ document.addEventListener('click', async e => {
     if (!confirm('هل أنت متأكد من حذف هذا العامل من الكشف؟')) return;
     const r = await api('hrDeleteWorker', { pin: hr.pin, code: b.dataset.c });
     if (r.ok) { hr.roster = r.roster; renderStaffTable(); } else alert(errText(r));
-  } else if (act === 'share') {
+  } else if (act === 'share' || act === 'sharepin') {
     const name = b.dataset.m;
-    const input = document.querySelector(`.mgr-pin[data-manager="${CSS.escape(name)}"]`);
-    const pin = normalizePin(input ? input.value : '');
-    if (!pin) { alert('كلمة المرور محفوظة مشفّرة ولا يمكن عرضها. اكتب كلمة المرور في الخانة (بعد حفظها) ثم اضغط «إرسال الرابط».'); return; }
     const phone = (document.querySelector(`.mgr-phone[data-manager="${CSS.escape(name)}"]`) || {}).value || '';
-    const msg = `رابط مراجعة طلبات الإجازات الخاص بك يا أستاذ/ة ${name}:\nاضغط الرابط ثم إن فتح داخل واتساب اختر «فتح في المتصفح».\n\n${managerPortalUrl(name, pin)}\n\nهذا الرابط خاص بك فقط، لا تشاركه مع أي شخص.`;
-    window.open(waLink(phone, msg), '_blank');
+    if (act === 'share') {
+      const msg = `رابط مراجعة طلبات الإجازات الخاص بك يا أستاذ/ة ${name}:\nاضغط الرابط ثم إن فتح داخل واتساب اختر «فتح في المتصفح».\n\n${managerPortalUrl(name)}\n\nكلمة المرور ستصلك في رسالة منفصلة. لا تشارك الرابط مع أي شخص.`;
+      window.open(waLink(phone, msg), '_blank');
+    } else {
+      const input = document.querySelector(`.mgr-pin[data-manager="${CSS.escape(name)}"]`);
+      const pin = normalizePin(input ? input.value : '');
+      if (!pin) { alert('كلمة المرور محفوظة مشفّرة ولا يمكن عرضها. اكتبها في الخانة (يفضّل بعد حفظها) ثم اضغط «إرسال كلمة المرور».'); return; }
+      window.open(waLink(phone, `كلمة المرور الخاصة بصفحة مراجعة الإجازات: ${pin}\nلا تشاركها مع أي شخص.`), '_blank');
+    }
   }
 });
 
@@ -721,8 +752,18 @@ document.addEventListener('click', async e => {
   });
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('hidden', p.id !== allowed[0]));
   if (role === 'mgr') {
-    if (lockedManager) $('mgrLockHint').innerHTML = 'صفحة مدير القسم: <b>' + esc(lockedManager) + '</b>. اكتب كلمة مرورك الخاصة.';
-    if (lockedManager && urlMgrKey) mgrLogin(urlMgrKey);
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(SAVED_KEY) || 'null'); } catch (e) {}
+    if (lockedManager) {
+      $('mgrLockHint').innerHTML = 'صفحة مدير القسم: <b>' + esc(lockedManager) + '</b>. اكتب كلمة مرورك الخاصة.';
+    } else {
+      $('mgrNameField').classList.remove('hidden');
+      api('managerNames').then(r => {
+        $('mgrNameSelect').innerHTML = (r.ok ? r.names : []).map(n => `<option>${esc(n)}</option>`).join('');
+        if (saved && r.ok && r.names.includes(saved.name)) $('mgrNameSelect').value = saved.name;
+      });
+    }
+    if (saved && saved.name && saved.pin && (!lockedManager || saved.name === lockedManager)) mgrLogin(saved.pin, true, saved.name);
   }
 })();
 </script>
