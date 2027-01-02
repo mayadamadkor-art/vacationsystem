@@ -302,6 +302,8 @@
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbxJ2dyttzLCB6OeCuGXzGxDc4vhN6nXYzOTlAsn15ZUNc4o0cOnpvw4GM36kbgp5F0/exec';
 const PUBLIC_APP_URL = 'https://mayadamadkor-art.github.io/vacationsystem/';
+// تسخين السيرفر فور فتح الصفحة (يعمل أثناء ما المستخدم يكتب الكود أو كلمة المرور) — لا يقرأ ولا يكتب أي بيانات
+try { fetch(API_URL + '?warm=1', { mode: 'no-cors' }).catch(() => {}); } catch (e) {}
 const ST_OK = 'مقبول نهائيًا', ST_MGR = 'بانتظار مدير القسم', ST_HR = 'بانتظار الموارد البشرية';
 
 const $ = id => document.getElementById(id);
@@ -411,9 +413,9 @@ $('lookup').onclick = async () => {
   $('lookupError').textContent = '';
   $('submitSuccessBox').classList.add('hidden');
   if (!code) return;
-  $('lookup').disabled = true;
-  const r = await api('lookup', { code });
-  $('lookup').disabled = false;
+  $('lookup').disabled = true; $('lookup').textContent = 'جاري التحقق...';
+  const [r, hist] = await Promise.all([api('lookup', { code }), api('myRequests', { code })]);
+  $('lookup').disabled = false; $('lookup').textContent = 'تحقق من الكود';
   selectedWorker = r.ok ? r.worker : null;
   $('lookupError').textContent = r.ok ? '' : errText(r);
   $('person').classList.toggle('hidden', !selectedWorker);
@@ -424,7 +426,7 @@ $('lookup').onclick = async () => {
     $('pdept').textContent = selectedWorker.department;
     $('pmgr').textContent = selectedWorker.manager;
     $('pcode').textContent = selectedWorker.code;
-    loadWorkerHistory();
+    loadWorkerHistory(hist);
   }
 };
 function calcDays() {
@@ -440,10 +442,10 @@ $('requestForm').onsubmit = async e => {
   $('submitError').textContent = '';
   const from = $('from').value, to = $('to').value;
   if (to < from) { $('submitError').textContent = MSG.bad_dates; return; }
-  $('submitBtn').disabled = true;
+  $('submitBtn').disabled = true; $('submitBtn').textContent = 'جاري الإرسال...';
   const phone = $('workerPhone').value.trim();
   const r = await api('submit', { code: selectedWorker.code, kind: $('kind').value, from, to, notes: $('notes').value.trim(), phone });
-  $('submitBtn').disabled = false;
+  $('submitBtn').disabled = false; $('submitBtn').textContent = 'إرسال طلب الإجازة لمدير القسم';
   if (!r.ok) { $('submitError').textContent = errText(r); return; }
   const q = r.request;
   const msg = `طلب إجازة جديد:\nالعامل: ${selectedWorker.name} (كود ${selectedWorker.code})\nالقسم: ${selectedWorker.department}\nالنوع: ${q.kind} (${q.days} يوم)\nمن: ${q.from} إلى: ${q.to}\n\nبرجاء مراجعة الطلب من رابط المدير الخاص بك للموافقة أو الرفض.`;
@@ -454,9 +456,9 @@ $('requestForm').onsubmit = async e => {
   $('workerPhone').value = phone;
   loadWorkerHistory();
 };
-async function loadWorkerHistory() {
+async function loadWorkerHistory(pre) {
   if (!selectedWorker) return;
-  const r = await api('myRequests', { code: selectedWorker.code });
+  const r = pre || await api('myRequests', { code: selectedWorker.code });
   const list = r.ok ? r.requests : [];
   $('workerHistoryList').innerHTML = list.length ? list.map(x => `<div class="request">
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
@@ -507,7 +509,7 @@ window.decide = async (id, stage, decision) => {
 };
 
 // ---------- مدير القسم ----------
-const mgr = { name: lockedManager, pin: '', requests: [] };
+const mgr = { name: lockedManager, pin: '', requests: [], v: '' };
 const SAVED_KEY = 'leave_mgr_saved_v3';
 let mgrTimer = null;
 async function mgrLogin(pin, silent, nameOverride) {
@@ -521,7 +523,7 @@ async function mgrLogin(pin, silent, nameOverride) {
     else if (!silent) $('mgrPinErr').textContent = errText(r);
     return false;
   }
-  mgr.name = name; mgr.pin = pin; mgr.requests = r.requests; waHrNumber = r.hrWa || '';
+  mgr.name = name; mgr.pin = pin; mgr.v = r.v || ''; mgr.requests = r.requests; waHrNumber = r.hrWa || '';
   try {
     if ($('mgrRemember').checked) localStorage.setItem(SAVED_KEY, JSON.stringify({ name, pin }));
     else localStorage.removeItem(SAVED_KEY);
@@ -545,9 +547,10 @@ function mgrLogout() {
 }
 $('mgrLogoutBtn').onclick = mgrLogout;
 async function mgrRefresh() {
-  const r = await api('mgrData', { manager: mgr.name, pin: mgr.pin });
+  const r = await api('mgrData', { manager: mgr.name, pin: mgr.pin, v: mgr.v });
   if (!r.ok && r.error === 'auth') { mgrLogout(); return; }
-  if (r.ok) { mgr.requests = r.requests; waHrNumber = r.hrWa || ''; renderMgr(); }
+  if (r.ok && r.same) return; // لا تغيير
+  if (r.ok) { mgr.v = r.v || ''; mgr.requests = r.requests; waHrNumber = r.hrWa || ''; renderMgr(); }
 }
 function renderMgr() {
   $('managerList').innerHTML = mgr.requests.length
@@ -558,9 +561,9 @@ $('unlockMgrBtn').onclick = () => mgrLogin($('mgrPinInput').value);
 $('mgrPinInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); mgrLogin($('mgrPinInput').value); } });
 
 // ---------- الموارد البشرية ----------
-const hr = { pin: '', roster: [], requests: [], managers: [], hrWa: '' };
+const hr = { pin: '', roster: [], requests: [], managers: [], hrWa: '', v: '' };
 let hrTimer = null;
-function applyHr(r) { hr.roster = r.roster; hr.requests = r.requests; hr.managers = r.managers; hr.hrWa = r.hrWa || ''; waHrNumber = hr.hrWa; $('hrDefaultWarn').classList.toggle('hidden', !r.hrDefault); }
+function applyHr(r) { hr.v = r.v || ''; hr.roster = r.roster; hr.requests = r.requests; hr.managers = r.managers; hr.hrWa = r.hrWa || ''; waHrNumber = hr.hrWa; $('hrDefaultWarn').classList.toggle('hidden', !r.hrDefault); }
 async function hrUnlock(inputId, errId) {
   const pin = normalizePin($(inputId).value);
   if (!pin) { $(errId).textContent = 'اكتب الرقم السري.'; return; }
@@ -578,7 +581,8 @@ async function hrUnlock(inputId, errId) {
 }
 async function hrRefresh() {
   if (!hr.pin) return;
-  const r = await api('hrData', { pin: hr.pin });
+  const r = await api('hrData', { pin: hr.pin, v: hr.v });
+  if (r.ok && r.same) return; // لا تغيير
   if (r.ok) { applyHr(r); renderHrRequests(); renderStaffTable(); }
 }
 $('unlockHrBtn').onclick = () => hrUnlock('hrPinInput', 'hrPinErr');
